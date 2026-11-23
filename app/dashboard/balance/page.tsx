@@ -24,7 +24,7 @@ export default function BalancePage() {
     }, [])
 
     const paymentNumbers = {
-        bKash: '01992278102',
+        bKash: '01354906590',
         Nagad: '01349739103',
     }
 
