@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase'
+// Neon Session API client
 import { User, Phone, CreditCard, Mail, ArrowLeft } from 'lucide-react' // ArrowLeft যোগ করা হয়েছে
 
 export default function ProfilePage() {
@@ -11,16 +11,11 @@ export default function ProfilePage() {
 
     useEffect(() => {
         const getProfile = async () => {
-            const { data: { session } } = await supabase.auth.getSession()
-            if (!session) { router.push('/auth/login'); return }
+            const res = await fetch('/api/auth/session')
+            const data = await res.json()
+            if (!data?.user) { router.push('/auth/login'); return }
 
-            const { data: profileData } = await supabase
-                .from('profiles')
-                .select('*')
-                .eq('id', session.user.id)
-                .single()
-
-            setProfile(profileData)
+            setProfile(data.user)
             setLoading(false)
         }
         getProfile()

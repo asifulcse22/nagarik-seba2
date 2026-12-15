@@ -6,7 +6,7 @@ import Navbar from '@/components/layout/Navbar'
 import Footer from '@/components/layout/Footer'
 import { categories, services as staticServices } from '@/lib/services'
 import { Search, Loader2, CreditCard, ClipboardList, FileText, ShieldCheck, Headphones, Zap, Trophy, ArrowRight, Download } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
+import AccountPlansSection from '@/components/AccountPlansSection'
 
 const coreServices = [
   {
@@ -54,12 +54,11 @@ const whyUs = [
   {
     icon: <Trophy size={24} className="text-violet-700" />,
     title: 'বিশ্বস্ত কর্মদল',
-    desc: 'আমাদের বিশেষ টিন সেবা গ্রহণ করে অংশীদারদের সুবিধা উপভোগ করুন',
+    desc: 'আমাদের বিশেষ সেবা গ্রহণ করে অংশীদারদের সুবিধা উপভোগ করুন',
   },
 ]
 
 export default function HomePage() {
-  // ড্যাশবোর্ডের মতো হুবহু @/lib/services থেকে ডাটা নেওয়া হচ্ছে
   const [services, setServices] = useState<any[]>(staticServices)
   const [stats, setStats] = useState([
     { icon: '⚡', value: `${staticServices.length}+`, label: 'মোট সেবা সংখ্যা' },
@@ -74,7 +73,6 @@ export default function HomePage() {
   useEffect(() => {
     setServices(staticServices)
 
-    // ডেভেলপমেন্টে পুরনো Service Worker ক্যাশ থাকলে তা ক্লিয়ার করা যাতে নতুন সার্ভিস সাথে সাথে দেখায়
     if (typeof window !== 'undefined' && 'caches' in window) {
       caches.keys().then(keys => {
         keys.forEach(key => {
@@ -87,9 +85,9 @@ export default function HomePage() {
 
     async function fetchUserCount() {
       try {
-        const { count } = await supabase
-          .from('profiles')
-          .select('*', { count: 'exact', head: true })
+        const res = await fetch('/api/stats')
+        const data = await res.json()
+        const count = data?.userCount || 0
 
         setStats(prev => [
           { ...prev[0], value: `${staticServices.length}+` },
@@ -117,7 +115,7 @@ export default function HomePage() {
       <Navbar />
 
       {/* ── HERO ── */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#2e1065] via-[#7c3aed] to-[#a855f7] pt-12 pb-24 sm:pt-20 sm:pb-32">
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#2e1065] via-[#7c3aed] to-[#a855f7] pt-10 pb-20 sm:pt-16 sm:pb-28">
         <div className="absolute top-0 left-0 w-80 h-80 rounded-full bg-white opacity-10 blur-[120px] -translate-x-1/2 -translate-y-1/2" />
         <div className="absolute bottom-0 right-0 w-[480px] h-[480px] rounded-full bg-violet-300 opacity-20 blur-[160px] translate-x-1/4 translate-y-1/4" />
 
@@ -151,29 +149,28 @@ export default function HomePage() {
             </a>
           </div>
         </div>
-
-        <div className="absolute bottom-0 left-0 w-full">
-          <svg viewBox="0 0 1440 70" xmlns="http://www.w3.org/2000/svg">
-            <path d="M0,35 C360,70 1080,0 1440,35 L1440,70 L0,70 Z" fill="#f8fafc" />
-          </svg>
-        </div>
       </section>
 
-      {/* ── STATS ── */}
-      <section className="relative z-10 max-w-5xl mx-auto px-4 -mt-16 sm:-mt-16">
+      {/* ── ACCOUNT PLANS (Image 3 style — without outer blue background gap) ── */}
+      <section className="relative z-20 max-w-5xl mx-auto px-4 pt-8 pb-4">
+        <AccountPlansSection />
+      </section>
+
+      {/* ── STATS (এখন অ্যাকাউন্ট প্ল্যানের নিচে থাকবে) ── */}
+      <section className="relative z-10 max-w-5xl mx-auto px-4 py-6">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
           {stats.map((s, i) => (
-            <div key={i} className="bg-orange-100 rounded-xl sm:rounded-2xl p-4 sm:p-6 text-center shadow-md">
+            <div key={i} className="bg-orange-100 rounded-xl sm:rounded-2xl p-4 sm:p-6 text-center shadow-md border border-orange-200/50">
               <div className="text-2xl sm:text-3xl mb-1 sm:mb-2">{s.icon}</div>
               <div className="text-lg sm:text-2xl font-black text-gray-800 leading-tight">{s.value}</div>
-              <div className="text-gray-500 text-[11px] sm:text-sm mt-1 font-medium">{s.label}</div>
+              <div className="text-gray-600 text-[11px] sm:text-sm mt-1 font-semibold">{s.label}</div>
             </div>
           ))}
         </div>
       </section>
 
       {/* ── CORE SERVICES ── */}
-      <section className="max-w-5xl mx-auto px-4 py-16">
+      <section className="max-w-5xl mx-auto px-4 py-12">
         <div className="text-center mb-4">
           <h2 className="text-2xl sm:text-3xl font-black text-gray-800">
             NID, স্মার্টকার্ড, TIN, জন্ম নিবন্ধন সহ
@@ -221,7 +218,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ── ALL SERVICES (ড্যাশবোর্ডের সাথে ১০০% সিঙ্ক) ── */}
+      {/* ── ALL SERVICES ── */}
       <section className="py-12 max-w-6xl mx-auto px-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <h2 className="text-2xl font-bold text-gray-800">সকল সেবাসমূহ</h2>
@@ -237,7 +234,6 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* ক্যাটাগরি ফিল্টার বাটনসমূহ */}
         <div className="flex flex-wrap gap-3 mb-4">
           {categories.map(cat => {
             const isActive = activeCategory === cat.id
@@ -266,9 +262,9 @@ export default function HomePage() {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
             {filteredServices.map((s, index) => (
-            <Link
-              key={`${s.id}-${index}`}
-              href="/dashboard"
+              <Link
+                key={`${s.id}-${index}`}
+                href={`/dashboard?service=${encodeURIComponent(s.id)}`}
                 className="relative bg-emerald-50 rounded-2xl p-5 text-center border border-emerald-100 shadow-sm hover:shadow-md transition group"
               >
                 {s.deliveryTime && (

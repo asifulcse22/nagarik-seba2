@@ -1,79 +1,47 @@
 'use client'
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { useState, useEffect, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import {
   Home, Menu, X, LogOut, User, Search,
-  Wallet, Settings, Clock, Send, ShieldCheck, ArrowDownToLine,
+  Wallet, Settings, Clock, Send, ArrowDownToLine,
   CreditCard, Sparkles, ArrowRight, ArrowLeft, UserCheck, Eye, EyeOff, Lock, Phone,
-  Upload, Image as ImageIcon, Baby, CheckCircle2
+  Upload, CheckCircle2, ShoppingBag, Crown, ShieldCheck
 } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
-import type { Profile } from '@/lib/supabase'
+import type { Profile } from '@/lib/types'
 import { categories, services as staticServices } from '@/lib/services'
 import type { LandFormField } from '@/lib/services'
 
 const WHATSAPP_LINK = "https://wa.me/message/IRJQGSC2B72EE1"
 
-export default function DashboardPage() {
+function DashboardContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [services, setServices] = useState<any[]>(staticServices)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [activeCategory, setActiveCategory] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
-  
-  // ⚡ ইউজার ও প্রোফাইল স্টেট (শুরু থেকেই loading = false, তাই স্লো নেটেও ০ সেকেন্ডে ওপেন হবে)
+
   const [profile, setProfile] = useState<Profile | null>({
     id: 'guest_user',
     full_name: 'প্রিয় নাগরিক',
     balance: 0,
+    account_type: 'Free',
     role: 'citizen'
   } as any)
   const [isRegistered, setIsRegistered] = useState(false)
-  const [loading, setLoading] = useState(false)
 
-  // রেজিস্ট্রেশন ও লগইন মোডাল
   const [authModalOpen, setAuthModalOpen] = useState(false)
   const [authTab, setAuthTab] = useState<'register' | 'login'>('register')
   const [authForm, setAuthForm] = useState({ name: '', phone: '', email: '', password: '' })
   const [showPassword, setShowPassword] = useState(false)
   const [authLoading, setAuthLoading] = useState(false)
 
-  // সেবা অর্ডার উইন্ডো
   const [activeService, setActiveService] = useState<any | null>(null)
   const [orderInput, setOrderInput] = useState('')
-  
-  // আইডি কার্ড সংশোধিত তথ্য চাহিদা ও ছবি জমা দেওয়ার স্টেট
   const [correctionDetails, setCorrectionDetails] = useState('')
   const [uploadedFiles, setUploadedFiles] = useState<{ nidImage?: string; birthImage?: string }>({})
 
-  // 🪪 নতুন আইডি কার্ডের বিশেষ ফর্ম
-  const [newNidForm, setNewNidForm] = useState({
-    applicantName: '',
-    birthRegistration: '',
-    fatherNid: '',
-    motherNid: '',
-    educationCertificate: '',
-    citizenshipCertificate: '',
-    married: 'না',
-    spouseNid: '',
-    marriageProof: '',
-    addressProof: '',
-    prescribedFormInfo: ''
-  })
-
-  const [newNidFiles, setNewNidFiles] = useState<{
-    birthCertificate?: string
-    fatherNidCopy?: string
-    motherNidCopy?: string
-    educationCertificate?: string
-    citizenshipCertificate?: string
-    spouseNidCopy?: string
-    marriageProof?: string
-    addressProof?: string
-  }>({})
-  
-  // 🔥 নতুন জন্মনিবন্ধন এর বিশেষ স্টেট
   const [birthForm, setBirthForm] = useState({
     motherNidOrBirth: '',
     fatherNidOrBirth: '',
@@ -83,99 +51,57 @@ export default function DashboardPage() {
     guardianPhone: ''
   })
 
-  // 🏡 ভূমি সেবার অফিসিয়াল ডাইনামিক ফর্ম ও ফাইল স্টেট
   const [landFormValues, setLandFormValues] = useState<Record<string, string>>({})
   const [landFormFiles, setLandFormFiles] = useState<Record<string, string>>({})
-
   const [submitting, setSubmitting] = useState(false)
-
-  // টোস্ট নোটিফিকেশন
   const [toast, setToast] = useState<{ title: string; message: string; show: boolean; actionBtn?: string; actionType?: 'recharge' | 'auth' } | null>(null)
 
-  // ⚡ স্লো নেটেও সাথে সাথে ড্যাশবোর্ড ওপেন হওয়ার useEffect
   useEffect(() => {
     setServices(staticServices)
-
-    // ধাপ ১: সাথে সাথে (০ সেকেন্ডে) লোকাল স্টোরেজ থেকে ইউজারের নাম ও ব্যালেন্স লোড করা
     const savedUser = typeof window !== 'undefined' ? localStorage.getItem('bd_portal_user') : null
     if (savedUser) {
       try {
         const parsed = JSON.parse(savedUser)
         setProfile(parsed)
         setIsRegistered(Boolean(parsed.phone || parsed.full_name !== 'প্রিয় নাগরিক'))
-      } catch (e) {
-        setProfile({ id: 'guest_user', full_name: 'প্রিয় নাগরিক', balance: 0, role: 'citizen' } as any)
+      } catch {
+        setProfile({ id: 'guest_user', full_name: 'প্রিয় নাগরিক', balance: 0, account_type: 'Free', role: 'citizen' } as any)
         setIsRegistered(false)
       }
-    } else {
-      setProfile({ id: 'guest_user', full_name: 'প্রিয় নাগরিক', balance: 0, role: 'citizen' } as any)
-      setIsRegistered(false)
     }
 
-    setLoading(false)
-
-    // ধাপ ২: ব্যাকগ্রাউন্ডে নীরবে Supabase থেকে লেটেস্ট ব্যালেন্স চেক করা (ইউজার আটকে থাকবে না)
     const syncSessionInBackground = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession()
-        if (session) {
-          const { data: profileData } = await supabase
-            .from('profiles')
-            .select('*')
-            .eq('id', session.user.id)
-            .single()
-
-          const userFullName =
-            profileData?.full_name ||
-            session.user.user_metadata?.full_name ||
-            session.user.email?.split('@')[0] ||
-            'প্রিয় নাগরিক'
-
-          const updatedProfile = { ...profileData, full_name: userFullName }
-          setProfile(updatedProfile)
+        const res = await fetch('/api/auth/session')
+        if (!res.ok) return
+        const data = await res.json()
+        if (data?.user) {
+          setProfile(data.user)
           setIsRegistered(true)
-          localStorage.setItem('bd_portal_user', JSON.stringify(updatedProfile))
+          localStorage.setItem('bd_portal_user', JSON.stringify(data.user))
+        } else if (data?.dbConfigured) {
+          localStorage.removeItem('bd_portal_user')
+          setIsRegistered(false)
+          setProfile({ id: 'guest_user', full_name: 'প্রিয় নাগরিক', balance: 0, account_type: 'Free', role: 'citizen' } as any)
         }
-      } catch (err) {
-        // নেট স্লো থাকলে লোকাল স্টোরেজের ডাটাই বজায় থাকবে
-      }
+      } catch {}
     }
-
     syncSessionInBackground()
   }, [])
 
+  useEffect(() => {
+    const serviceIdParam = searchParams.get('service')
+    if (!serviceIdParam) return
+    const target = staticServices.find((s) => s.id === serviceIdParam)
+    if (target) openServiceForm(target)
+  }, [searchParams])
+
   const triggerToast = (title: string, message: string, actionBtn?: string, actionType?: 'recharge' | 'auth') => {
     setToast({ title, message, show: true, actionBtn, actionType })
-    setTimeout(() => {
-      setToast(prev => prev ? { ...prev, show: false } : null)
-    }, 5500)
+    setTimeout(() => { setToast(prev => prev ? { ...prev, show: false } : null) }, 5500)
   }
 
-  // 🎯 সার্ভিসে ক্লিক করলে যা হবে
-  const handleServiceClick = (service: any) => {
-    if (!isRegistered) {
-      setAuthTab('register')
-      setAuthModalOpen(true)
-      triggerToast(
-        '🔒 একাউন্ট রেজিস্ট্রেশন প্রয়োজন',
-        `"${service.title}" সেবাটি চালু করতে অনুগ্রহ করে প্রথমে আপনার নামে একটি একাউন্ট তৈরি করুন।`,
-        'রেজিস্ট্রেশন করুন',
-        'auth'
-      )
-      return
-    }
-
-    const currentBalance = profile?.balance || 0
-    if (currentBalance < service.price) {
-      triggerToast(
-        '⚠️ ব্যালেন্স রিচার্জ প্রয়োজন',
-        `"${service.title}" সেবার ফি ৳ ${service.price}। আপনার বর্তমান ব্যালেন্স ৳ ${currentBalance}। সেবাটি চালু করতে ব্যালেন্স রিচার্জ করুন।`,
-        'রিচার্জ করুন',
-        'recharge'
-      )
-      return
-    }
-
+  const openServiceForm = (service: any) => {
     setActiveService(service)
     setOrderInput('')
     setCorrectionDetails('')
@@ -188,23 +114,6 @@ export default function DashboardPage() {
       permanentAddress: '',
       guardianPhone: profile?.phone || ''
     })
-
-    setNewNidForm({
-      applicantName: '',
-      birthRegistration: '',
-      fatherNid: '',
-      motherNid: '',
-      educationCertificate: '',
-      citizenshipCertificate: '',
-      married: 'না',
-      spouseNid: '',
-      marriageProof: '',
-      addressProof: '',
-      prescribedFormInfo: ''
-    })
-
-    setNewNidFiles({})
-
     if (service.fields && Array.isArray(service.fields)) {
       const initialValues: Record<string, string> = {}
       service.fields.forEach((f: LandFormField) => {
@@ -219,187 +128,122 @@ export default function DashboardPage() {
     }
   }
 
-  // ছবি আপলোড হ্যান্ডলার
+  const handleServiceClick = (service: any) => {
+    openServiceForm(service)
+  }
+
   const handleFileUpload = (type: 'nidImage' | 'birthImage', e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (file) {
-      setUploadedFiles(prev => ({
-        ...prev,
-        [type]: file.name
-      }))
-    }
+    if (file) setUploadedFiles(prev => ({ ...prev, [type]: file.name }))
   }
 
-  // 🏡 ভূমি সেবার ফাইল আপলোড হ্যান্ডলার
   const handleLandFileUpload = (fieldName: string, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
-    if (file) {
-      setLandFormFiles(prev => ({
-        ...prev,
-        [fieldName]: file.name
-      }))
-    }
+    if (file) setLandFormFiles(prev => ({ ...prev, [fieldName]: file.name }))
   }
 
-  // সার্ভিস টাইপ চেক
   const isLandOfficialService = Boolean(activeService?.fields && Array.isArray(activeService.fields))
-
   const isCorrectionService = !isLandOfficialService && (
-                              activeService?.id?.includes('correction') || 
-                              activeService?.id?.includes('transfer') || 
-                              activeService?.title?.includes('সংশোধন') ||
-                              activeService?.title?.includes('স্থানান্তর'))
-
+    activeService?.id?.includes('correction') ||
+    activeService?.id?.includes('transfer') ||
+    activeService?.title?.includes('সংশোধন') ||
+    activeService?.title?.includes('স্থানান্তর')
+  )
   const isNewBirthService = !isLandOfficialService && (
-                            activeService?.id === 'new-birth-reg' || 
-                            activeService?.title?.includes('নতুন জন্মনিবন্ধন'))
+    activeService?.id === 'new-birth-reg' ||
+    activeService?.title?.includes('নতুন জন্মনিবন্ধন')
+  )
 
-  const isNewIdCardService = !isLandOfficialService && (
-                             activeService?.id === 'new-id-card' || 
-                             activeService?.title?.includes('নতুন আইডি কার্ড'))
-
-  // 🔐 ডাইনামিক রেজিস্ট্রেশন ও লগইন
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setAuthLoading(true)
-
     const cleanName = authForm.name.trim() || 'নাগরিক'
     const cleanPhone = authForm.phone.trim()
     const password = authForm.password.trim()
 
     try {
       if (authTab === 'register') {
-        const emailToUse = authForm.email || `${cleanPhone}@service.gov.bd`
-        await supabase.auth.signUp({
-          email: emailToUse,
-          password: password,
-          options: { data: { full_name: cleanName, phone: cleanPhone } }
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            full_name: cleanName,
+            phone: cleanPhone,
+            email: authForm.email || `${cleanPhone}@service.gov.bd`,
+            password
+          }),
         })
-
-        const newUserProfile = {
-          id: 'usr_' + cleanPhone,
-          full_name: cleanName,
-          phone: cleanPhone,
-          balance: 0,
-          role: 'citizen'
+        const data = await res.json()
+        if (!res.ok || !data?.user) {
+          alert(data?.error || 'রেজিস্ট্রেশন করতে সমস্যা হয়েছে')
+          return
         }
-
-        setProfile(newUserProfile as any)
+        setProfile(data.user)
         setIsRegistered(true)
-        localStorage.setItem('bd_portal_user', JSON.stringify(newUserProfile))
+        localStorage.setItem('bd_portal_user', JSON.stringify(data.user))
         setAuthModalOpen(false)
-
-        triggerToast(
-          `অভিনন্দন, ${cleanName}!`,
-          'আপনার একাউন্ট সফলভাবে সক্রিয় হয়েছে! এবার সেবা পেতে ব্যালেন্স রিচার্জ করুন।',
-          'ব্যালেন্স রিচার্জ করুন',
-          'recharge'
-        )
+        triggerToast(`অভিনন্দন, ${cleanName}!`, 'আপনার একাউন্ট সফলভাবে সক্রিয় হয়েছে!', 'রিচার্জ করুন', 'recharge')
       } else {
-        const loggedUser = {
-          id: 'usr_' + cleanPhone,
-          full_name: cleanName !== 'নাগরিক' ? cleanName : 'ব্যবহারকারী',
-          phone: cleanPhone,
-          balance: 0,
-          role: 'citizen'
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: cleanPhone, password }),
+        })
+        const data = await res.json()
+        if (!res.ok || !data?.user) {
+          alert(data?.error || 'মোবাইল নম্বর বা পাসওয়ার্ড সঠিক নয়')
+          return
         }
-        setProfile(loggedUser as any)
+        setProfile(data.user)
         setIsRegistered(true)
-        localStorage.setItem('bd_portal_user', JSON.stringify(loggedUser))
+        localStorage.setItem('bd_portal_user', JSON.stringify(data.user))
         setAuthModalOpen(false)
-        triggerToast('লগইন সফল!', `স্বাগতম, আপনার একাউন্ট লোড হয়েছে।`)
+        triggerToast('লগইন সফল!', `স্বাগতম, ${data.user.full_name}!`)
       }
-    } catch (err) {
-      console.error(err)
+    } catch {
+      alert('সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে')
     } finally {
       setAuthLoading(false)
     }
   }
 
-  // সেবা অর্ডার সাবমিট
   const handlePlaceOrder = async (service: any) => {
-    let payload = ''
+    if (!isRegistered) {
+      setAuthTab('register')
+      setAuthModalOpen(true)
+      return
+    }
+    if ((profile?.balance || 0) < service.price) {
+      alert(`⚠️ পর্যাপ্ত ব্যালেন্স নেই! "${service.title}" সেবাটি নিতে ৳ ${service.price} প্রয়োজন।`)
+      router.push('/dashboard/balance')
+      return
+    }
 
+    let payload = ''
     if (service.fields && Array.isArray(service.fields)) {
       for (const field of service.fields as LandFormField[]) {
         if (field.required) {
-          if (field.type === 'file') {
-            if (!landFormFiles[field.name]) {
-              return alert(`অনুগ্রহ করে "${field.label}" আপলোড করুন!`)
-            }
-          } else {
-            if (!landFormValues[field.name] || !landFormValues[field.name].trim()) {
-              return alert(`অনুগ্রহ করে "${field.label}" পূরণ করুন!`)
-            }
+          if (field.type === 'file' && !landFormFiles[field.name]) {
+            return alert(`অনুগ্রহ করে "${field.label}" আপলোড করুন!`)
+          } else if (field.type !== 'file' && !landFormValues[field.name]?.trim()) {
+            return alert(`অনুগ্রহ করে "${field.label}" পূরণ করুন!`)
           }
         }
       }
-
-      const formattedData: Record<string, string> = {
-        service_category: '🏡 ভূমি সেবা',
-        service_name: service.title
-      }
-
+      const formattedData: Record<string, string> = { service_category: '🏡 ভূমি সেবা', service_name: service.title }
       ;(service.fields as LandFormField[]).forEach(field => {
-        if (field.type === 'file') {
-          formattedData[field.label] = landFormFiles[field.name] || 'দেওয়া হয়নি'
-        } else {
-          formattedData[field.label] = (landFormValues[field.name] || '').trim() || 'দেওয়া হয়নি'
-        }
+        formattedData[field.label] = field.type === 'file' ? (landFormFiles[field.name] || 'দেওয়া হয়নি') : (landFormValues[field.name]?.trim() || 'দেওয়া হয়নি')
       })
-
       payload = JSON.stringify(formattedData)
-    } else if (isNewIdCardService) {
-      if (!newNidForm.applicantName.trim()) return alert('অনুগ্রহ করে আবেদনকারীর পূর্ণ নাম দিন!')
-      if (!newNidForm.birthRegistration.trim()) return alert('অনুগ্রহ করে জন্ম নিবন্ধন সনদের তথ্য দিন!')
-      if (!newNidForm.fatherNid.trim()) return alert('অনুগ্রহ করে বাবার NID-এর তথ্য দিন!')
-      if (!newNidForm.motherNid.trim()) return alert('অনুগ্রহ করে মায়ের NID-এর তথ্য দিন!')
-      if (!newNidForm.citizenshipCertificate.trim()) return alert('অনুগ্রহ করে নাগরিকত্ব/ঠিকানার সনদের তথ্য দিন!')
-      if (!newNidForm.addressProof.trim()) return alert('অনুগ্রহ করে ঠিকানার প্রমাণের তথ্য দিন!')
-
-      if (newNidForm.married === 'হ্যাঁ') {
-        if (!newNidForm.spouseNid.trim()) return alert('বিবাহিত হলে স্বামী/স্ত্রীর NID-এর তথ্য দিন!')
-        if (!newNidForm.marriageProof.trim()) return alert('বিবাহিত হলে বিবাহের প্রমাণপত্রের তথ্য দিন!')
-      }
-
-      payload = JSON.stringify({
-        service_type: 'নতুন আইডি কার্ড',
-        applicant_name: newNidForm.applicantName.trim(),
-        birth_registration: newNidForm.birthRegistration.trim(),
-        father_nid: newNidForm.fatherNid.trim(),
-        mother_nid: newNidForm.motherNid.trim(),
-        education_certificate: newNidForm.educationCertificate.trim() || 'প্রযোজ্য নয়',
-        citizenship_address_certificate: newNidForm.citizenshipCertificate.trim(),
-        married: newNidForm.married,
-        spouse_nid: newNidForm.spouseNid.trim() || 'প্রযোজ্য নয়',
-        marriage_proof: newNidForm.marriageProof.trim() || 'প্রযোজ্য নয়',
-        address_proof: newNidForm.addressProof.trim(),
-        prescribed_form_info: newNidForm.prescribedFormInfo.trim() || 'দেওয়া হয়নি',
-        documents: newNidFiles,
-        biometric_note: 'ছবি, আঙুলের ছাপ ও অন্যান্য বায়োমেট্রিক তথ্য নির্বাচন অফিসে দিতে হবে'
-      })
     } else if (isNewBirthService) {
-      if (!birthForm.childName.trim()) return alert('অনুগ্রহ করে বাচ্চার নাম (বাংলা ও ইংরেজি) দিন!')
-      if (!birthForm.motherNidOrBirth.trim()) return alert('অনুগ্রহ করে মাতার NID / জন্মনিবন্ধন নম্বর দিন!')
-      if (!birthForm.fatherNidOrBirth.trim()) return alert('অনুগ্রহ করে পিতার NID / জন্মনিবন্ধন নম্বর দিন!')
-      if (!birthForm.birthDateTimePlace.trim()) return alert('অনুগ্রহ করে জন্মতারিখ, সময় ও স্থান দিন!')
-      if (!birthForm.permanentAddress.trim()) return alert('অনুগ্রহ করে স্থায়ী ঠিকানা দিন!')
-      if (!birthForm.guardianPhone.trim()) return alert('অনুগ্রহ করে অভিভাবকের ফোন নম্বর দিন!')
-
-      payload = JSON.stringify({
-        service_type: 'নতুন জন্মনিবন্ধন',
-        child_name: birthForm.childName.trim(),
-        mother_nid_or_birth: birthForm.motherNidOrBirth.trim(),
-        father_nid_or_birth: birthForm.fatherNidOrBirth.trim(),
-        birth_datetime_place: birthForm.birthDateTimePlace.trim(),
-        permanent_address: birthForm.permanentAddress.trim(),
-        guardian_phone: birthForm.guardianPhone.trim(),
-        delivery_note: '২৪ ঘণ্টার মধ্যেই অনলাইন হবে'
-      })
+      if (!birthForm.childName.trim() || !birthForm.motherNidOrBirth.trim() || !birthForm.fatherNidOrBirth.trim()) {
+        return alert('অনুগ্রহ করে বাচ্চা এবং মাতা-পিতার প্রয়োজনীয় তথ্য দিন!')
+      }
+      payload = JSON.stringify(birthForm)
     } else if (isCorrectionService) {
-      if (!orderInput.trim()) return alert('অনুগ্রহ করে বর্তমান NID নম্বর বা আবেদনকারীর তথ্য দিন!')
-      if (!correctionDetails.trim()) return alert('অনুগ্রহ করে সংশোধিত তথ্য চাহিদা লিখুন!')
-
+      if (!orderInput.trim() || !correctionDetails.trim()) {
+        return alert('অনুগ্রহ করে NID নম্বর ও সংশোধিত তথ্য চাহিদা লিখুন!')
+      }
       payload = JSON.stringify({
         nid_or_info: orderInput.trim(),
         demanded_correction: correctionDetails.trim(),
@@ -412,56 +256,50 @@ export default function DashboardPage() {
     }
 
     setSubmitting(true)
-
-    const { data, error: rpcError } = await supabase.rpc('place_order', {
-      p_service_id: service.id,
-      p_service_name: service.title,
-      p_price: service.price,
-      p_input_data: payload,
-    })
-
-    if (rpcError || (data && !data.success)) {
-      alert(rpcError?.message || data?.message || 'অর্ডার করতে সমস্যা হয়েছে।')
-    } else {
-      if (isLandOfficialService) {
-        alert(`✅ আপনার "${service.title}" আবেদন সফলভাবে জমা হয়েছে!`)
-      } else if (isNewIdCardService) {
-        alert('✅ আপনার নতুন আইডি কার্ডের আবেদন সফলভাবে জমা হয়েছে!')
-      } else if (isNewBirthService) {
-        alert('✅ আপনার নতুন জন্মনিবন্ধন আবেদন সফলভাবে জমা হয়েছে! ২৪ ঘণ্টার মধ্যেই অনলাইন হয়ে যাবে।')
-      } else if (isCorrectionService) {
-        alert('✅ আপনার সংশোধন আবেদন সফল হয়েছে! ৩ দিনের মধ্যে সমাধান হয়ে যাবে।')
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ service_id: service.id, service_name: service.title, price: service.price, input_data: payload }),
+      })
+      const data = await res.json()
+      if (res.status === 401) {
+        setIsRegistered(false)
+        localStorage.removeItem('bd_portal_user')
+        setAuthTab('login')
+        setAuthModalOpen(true)
+      } else if (!res.ok || !data?.success) {
+        alert(data?.message || data?.error || 'অর্ডার করতে সমস্যা হয়েছে।')
       } else {
         alert('✅ আপনার সেবা অর্ডার সফল হয়েছে!')
+        setActiveService(null)
+        setOrderInput('')
+        setCorrectionDetails('')
+        setUploadedFiles({})
+        setProfile(prev => {
+          const updated = prev ? { ...prev, balance: data.balance ?? (prev.balance - service.price) } : null
+          if (updated) localStorage.setItem('bd_portal_user', JSON.stringify(updated))
+          return updated
+        })
       }
-      
-      setActiveService(null)
-      setOrderInput('')
-      setCorrectionDetails('')
-      setUploadedFiles({})
-      setLandFormValues({})
-      setLandFormFiles({})
-      setProfile(prev => {
-        const updated = prev ? { ...prev, balance: (prev.balance || 0) - service.price } : null
-        if (updated) localStorage.setItem('bd_portal_user', JSON.stringify(updated))
-        return updated
-      })
+    } catch {
+      alert('সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে।')
     }
     setSubmitting(false)
   }
 
-  // লগআউট
   const handleLogout = async () => {
-    await supabase.auth.signOut()
+    await fetch('/api/auth/logout', { method: 'POST' })
     localStorage.removeItem('bd_portal_user')
     setIsRegistered(false)
-    setProfile({ id: 'guest_user', full_name: 'প্রিয় নাগরিক', balance: 0, role: 'citizen' } as any)
+    setProfile({ id: 'guest_user', full_name: 'প্রিয় নাগরিক', balance: 0, account_type: 'Free', role: 'citizen' } as any)
     router.push('/')
   }
 
   const filteredServices = services.filter(s => {
     const matchCat = activeCategory === 'all' || s.category === activeCategory
-    const matchSearch = s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    const matchSearch =
+      s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       ((s.titleEn || s.title_en) && (s.titleEn || s.title_en).toLowerCase().includes(searchQuery.toLowerCase()))
     return matchCat && matchSearch
   })
@@ -470,7 +308,7 @@ export default function DashboardPage() {
     { href: '/dashboard', icon: Home, label: 'ড্যাশবোর্ড' },
     { href: '/dashboard/profile', icon: User, label: 'প্রোফাইল' },
     { href: '/dashboard/orders', icon: Clock, label: 'অর্ডার লিস্ট' },
-    { href: '/dashboard/balance', icon: Wallet, label: 'ব্যালেন্স যোগ করুন' },
+    { href: '/dashboard/balance', icon: Wallet, label: 'রিচার্জ / অ্যাকাউন্ট' },
     { href: '/dashboard/withdraw', icon: ArrowDownToLine, label: 'উইথড্র করুন' },
     { href: '/dashboard/settings', icon: Settings, label: 'সেটিংস' },
   ]
@@ -479,11 +317,10 @@ export default function DashboardPage() {
   const userInitial = displayName.charAt(0).toUpperCase()
 
   return (
-    <div className="min-h-screen flex bg-[#f3f0ff] antialiased relative">
-
-      {/* 🔔 নোটিফিকেশন টোস্ট */}
+    <div className="min-h-screen flex bg-gradient-to-br from-[#f5f3ff] via-[#f8fafc] to-[#eef2ff] antialiased relative">
+      {/* Toast Notification */}
       {toast && toast.show && (
-        <div className="fixed top-6 right-6 z-50 p-4 rounded-2xl bg-white border-2 border-amber-400 shadow-2xl flex items-start gap-3.5 w-84 sm:w-96 animate-fade-in">
+        <div className="fixed top-6 right-6 z-50 p-4 rounded-2xl bg-white border-2 border-amber-400 shadow-2xl flex items-start gap-3.5 w-84 sm:w-96">
           <div className="p-2.5 bg-amber-50 text-amber-600 rounded-xl shrink-0 border border-amber-200">
             <CreditCard size={18} />
           </div>
@@ -496,28 +333,14 @@ export default function DashboardPage() {
                   type="button"
                   onClick={() => {
                     setToast(null)
-                    if (toast.actionType === 'auth') {
-                      setAuthModalOpen(true)
-                    } else {
-                      router.push('/dashboard/balance')
-                    }
+                    if (toast.actionType === 'auth') setAuthModalOpen(true)
+                    else router.push('/dashboard/balance')
                   }}
                   className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-700 to-indigo-600 text-white font-bold text-[11px] shadow-sm cursor-pointer"
                 >
                   {toast.actionBtn}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => router.push('/')}
-                  className="px-2 py-1 text-purple-700 hover:text-purple-900 text-[11px] font-bold cursor-pointer"
-                >
-                  হোমপেজে যান
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setToast(null)}
-                  className="px-2 py-1 text-slate-400 hover:text-slate-700 text-[11px] font-semibold cursor-pointer"
-                >
+                <button type="button" onClick={() => setToast(null)} className="px-2 py-1 text-slate-400 text-[11px] font-semibold cursor-pointer">
                   বন্ধ
                 </button>
               </div>
@@ -526,229 +349,73 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* 🔐 রেজিস্ট্রেশন ও লগইন মোডাল */}
-      {authModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-xs animate-fade-in overflow-y-auto">
-          <div className="relative w-full max-w-[420px] max-h-[92vh] my-auto bg-white rounded-3xl shadow-2xl border border-purple-100 flex flex-col overflow-hidden">
-            <div className="h-1.5 shrink-0 bg-gradient-to-r from-purple-600 via-fuchsia-500 to-pink-500" />
-
-            <button
-              onClick={() => setAuthModalOpen(false)}
-              className="absolute top-3 right-3 z-20 p-2 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition cursor-pointer"
-            >
-              <X size={18} />
-            </button>
-
-            <div className="p-6 sm:p-7 overflow-y-auto">
-              <div className="flex flex-col items-center text-center mb-4">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-purple-600 to-indigo-700 flex items-center justify-center text-white font-bold text-xl mb-2 shadow-sm">
-                  ন
-                </div>
-                <h3 className="text-lg font-black text-slate-900">নাগরিক সেবা একাউন্ট</h3>
-                <p className="text-[11px] text-slate-500 font-medium">আপনার নাম দিয়ে ফ্রি একাউন্ট তৈরি করুন</p>
-              </div>
-
-              <div className="p-1 rounded-xl bg-slate-100 flex gap-1 mb-4">
-                <button
-                  type="button"
-                  onClick={() => setAuthTab('register')}
-                  className={`flex-1 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    authTab === 'register' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-600'
-                  }`}
-                >
-                  নতুন একাউন্ট (রেজিস্ট্রেশন)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAuthTab('login')}
-                  className={`flex-1 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    authTab === 'login' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-600'
-                  }`}
-                >
-                  লগইন
-                </button>
-              </div>
-
-              <form onSubmit={handleAuthSubmit} className="space-y-3">
-                {authTab === 'register' && (
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">আপনার পূর্ণ নাম</label>
-                    <div className="relative">
-                      <User size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input
-                        type="text"
-                        required
-                        placeholder="আপনার পুরো নাম লিখুন"
-                        value={authForm.name}
-                        onChange={e => setAuthForm({ ...authForm, name: e.target.value })}
-                        className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-400"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">মোবাইল নম্বর</label>
-                  <div className="relative">
-                    <Phone size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type="tel"
-                      required
-                      placeholder="01XXXXXXXXX"
-                      value={authForm.phone}
-                      onChange={e => setAuthForm({ ...authForm, phone: e.target.value })}
-                      className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-400"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">পাসওয়ার্ড</label>
-                  <div className="relative">
-                    <Lock size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      placeholder="পাসওয়ার্ড দিন"
-                      value={authForm.password}
-                      onChange={e => setAuthForm({ ...authForm, password: e.target.value })}
-                      className="w-full pl-9 pr-9 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-400"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                    >
-                      {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={authLoading}
-                  className="w-full mt-2 py-3 bg-gradient-to-r from-purple-700 to-indigo-600 hover:from-purple-800 text-white font-bold text-xs sm:text-sm rounded-xl shadow-md transition cursor-pointer disabled:opacity-50"
-                >
-                  {authLoading ? 'প্রক্রিয়াধীন...' : (authTab === 'register' ? 'রেজিস্ট্রেশন সম্পন্ন করুন →' : 'লগইন করুন →')}
-                </button>
-              </form>
-
-              <div className="mt-4 pt-3.5 border-t border-slate-100 text-center">
-                <button
-                  type="button"
-                  onClick={() => router.push('/')}
-                  className="text-xs text-purple-700 hover:text-purple-900 font-bold inline-flex items-center gap-1.5 hover:underline cursor-pointer py-1"
-                >
-                  <ArrowLeft size={14} /> এখন রেজিস্ট্রেশন করতে চাই না, হোমপেজে ফিরে যান
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── সাইডবার ── */}
+      {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm lg:hidden" onClick={() => setSidebarOpen(false)} />
+        <div className="fixed inset-0 z-40 bg-black/45 backdrop-blur-xs lg:hidden" onClick={() => setSidebarOpen(false)} />
       )}
-      <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-gradient-to-r from-purple-700 to-indigo-800 flex flex-col transform transition-transform duration-300 lg:translate-x-0 lg:static lg:inset-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        
+
+      {/* Left Sidebar */}
+      <aside className={`fixed inset-y-0 left-0 z-50 w-64 bg-gradient-to-b from-[#2e1065] via-[#4c1d95] to-[#312e81] flex flex-col transform transition-transform duration-300 lg:translate-x-0 lg:static ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="flex items-center justify-between px-6 py-5 border-b border-white/10">
-          <Link href="/" className="text-white font-black text-xl tracking-tight flex items-center gap-2">
+          <Link href="/" className="text-white font-black text-xl tracking-tight flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-amber-300 text-base">ন</span>
             <span>নাগরিক সেবা</span>
           </Link>
-          <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-white/70 hover:text-white">
-            <X size={20} />
-          </button>
+          <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-white/70 hover:text-white"><X size={20} /></button>
         </div>
 
-        {/* 🟡🟠 ব্যালেন্স কার্ড */}
         <div className="px-4 py-5">
-          <div className="bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 rounded-3xl p-5 text-center text-slate-950 shadow-lg border border-amber-300/40">
-            <p className="text-xs font-black mb-1.5 uppercase tracking-wider text-slate-900">
-              বর্তমান ব্যালেন্স
-            </p>
-            <p className="text-3xl font-black mb-4 text-slate-950 font-mono">
-              {profile?.balance || 0} ৳
-            </p>
+          <div className="bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 rounded-3xl p-5 text-center text-slate-950 shadow-xl border border-amber-200/50">
+            <p className="text-[11px] font-black mb-1 uppercase tracking-wider text-slate-900/80">বর্তমান ব্যালেন্স</p>
+            <p className="text-3xl font-black mb-3.5 font-mono text-slate-950">{profile?.balance || 0} ৳</p>
             <button
-              onClick={() => {
-                if (!isRegistered) {
-                  setAuthModalOpen(true)
-                  return
-                }
-                router.push('/dashboard/balance')
-              }}
-              className="block text-center w-full bg-white text-orange-600 py-2.5 rounded-xl text-xs sm:text-sm font-black hover:bg-orange-50 transition shadow-sm cursor-pointer"
+              onClick={() => router.push('/dashboard/balance')}
+              className="w-full bg-white text-orange-600 py-2.5 rounded-xl text-xs font-black hover:bg-orange-50 shadow-sm cursor-pointer transition"
             >
-              রিচার্জ করুন
+              ⚡ রিচার্জ করুন
             </button>
           </div>
         </div>
 
-        {/* মেনু আইটেম */}
         <nav className="flex-1 px-3 py-2 space-y-1">
           {navItems.map(item => (
             <button
               key={item.label}
               onClick={() => {
-                if (item.href === '/dashboard') {
-                  setActiveService(null)
-                  return
-                }
-                router.push(item.href)
+                setSidebarOpen(false)
+                if (item.href === '/dashboard') setActiveService(null)
+                else router.push(item.href)
               }}
               className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-bold text-purple-100 hover:text-white hover:bg-white/10 transition text-left cursor-pointer"
             >
-              <item.icon size={18} className="text-purple-300" />
+              <item.icon size={18} className="text-amber-300/90" />
               <span>{item.label}</span>
             </button>
           ))}
         </nav>
 
-        {/* নিচের অ্যাকশন বাটনসমূহ */}
         <div className="px-3 py-4 border-t border-white/10 space-y-2">
-          <Link
-            href="/"
-            className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-purple-200 hover:text-white hover:bg-white/10 transition font-bold text-xs cursor-pointer"
-          >
-            <ArrowLeft size={16} />
-            <span>হোমপেজে ফিরে যান</span>
+          <Link href="/" className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-purple-200 hover:text-white hover:bg-white/10 text-xs font-bold transition">
+            <ArrowLeft size={16} /> হোমপেজে ফিরে যান
           </Link>
-
           {isRegistered ? (
-            <button 
-              onClick={handleLogout} 
-              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-rose-300 hover:text-white hover:bg-rose-600/30 transition font-bold text-xs cursor-pointer"
-            >
+            <button onClick={handleLogout} className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-rose-300 hover:bg-rose-600/30 text-xs font-bold cursor-pointer">
               <LogOut size={16} /> লগআউট
             </button>
           ) : (
-            <button
-              onClick={() => { setAuthTab('register'); setAuthModalOpen(true) }}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-black text-xs transition shadow-sm cursor-pointer"
-            >
+            <button onClick={() => { setAuthTab('register'); setAuthModalOpen(true) }} className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow-sm cursor-pointer transition">
               <UserCheck size={16} /> একাউন্ট রেজিস্ট্রেশন
             </button>
           )}
         </div>
       </aside>
 
-      {/* ── মূল ড্যাশবোর্ড বডি ── */}
+      {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-
-        {/* হেডার বার */}
         <header className="bg-white/90 backdrop-blur-md border-b border-purple-100 sticky top-0 z-30 h-[68px] flex items-center px-4 sm:px-6 gap-3">
-          <button onClick={() => setSidebarOpen(true)} className="lg:hidden p-2 text-gray-500 hover:text-gray-700 rounded-xl hover:bg-gray-100 transition cursor-pointer">
-            <Menu size={22} />
-          </button>
-          
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 rounded-xl transition border border-purple-200"
-          >
-            <ArrowLeft size={14} />
-            <span className="hidden sm:inline">হোমপেজ</span>
+          <button onClick={() => setSidebarOpen(true)} className="lg:hidden p-2 text-gray-500 rounded-xl hover:bg-gray-100 cursor-pointer"><Menu size={22} /></button>
+          <Link href="/" className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 rounded-xl border border-purple-200 transition">
+            <ArrowLeft size={14} /> হোমপেজ
           </Link>
 
           <div className="flex-1 relative max-w-md hidden sm:block">
@@ -757,82 +424,123 @@ export default function DashboardPage() {
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="সেবা খুঁজুন..."
-              className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm bg-purple-50/40 border border-purple-100/80 rounded-2xl focus:outline-none focus:ring-2 focus:ring-purple-400 text-slate-900"
+              placeholder="যেকোনো সরকারি সেবা খুঁজুন..."
+              className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm bg-purple-50/50 border border-purple-100 rounded-2xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-300"
             />
           </div>
 
           <div className="ml-auto flex items-center gap-2.5 sm:gap-3">
-            <a
-              href={WHATSAPP_LINK}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 bg-[#00c853] hover:bg-[#00b34a] text-white font-bold text-xs rounded-full shadow-md transition cursor-pointer shrink-0"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.88-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.347-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.876 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z" />
-              </svg>
-              <span>WhatsApp এ মেসেজ দিন</span>
+            <a href={WHATSAPP_LINK} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 bg-[#00c853] hover:bg-[#00b34a] text-white font-bold text-xs rounded-full shadow-md transition">
+              <span>💬</span>
+              <span className="hidden sm:inline">WhatsApp সাপোর্ট</span>
             </a>
-
             <div className="flex items-center gap-2">
               <div className="hidden sm:block text-right">
-                <p className="text-xs font-black text-slate-800 leading-tight">
-                  {displayName}
-                </p>
-                <p className="text-[10px] text-purple-700 font-bold font-mono mt-0.5">
-                  ব্যালেন্স: {profile?.balance || 0}৳
-                </p>
+                <p className="text-xs font-black text-slate-800">{displayName}</p>
+                <p className="text-[10px] text-purple-700 font-bold font-mono">ব্যালেন্স: {profile?.balance || 0}৳</p>
               </div>
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-purple-600 to-indigo-700 flex items-center justify-center text-white font-black text-sm shadow-md uppercase">
-                {userInitial}
-              </div>
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-purple-600 to-indigo-700 flex items-center justify-center text-white font-black text-sm uppercase shadow-md">{userInitial}</div>
             </div>
           </div>
         </header>
 
-        {/* ড্যাশবোর্ড কন্টেন্ট */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto space-y-6">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 overflow-y-auto space-y-6">
+          {/* Sleek Upgraded Welcome Banner */}
+          <div className="relative overflow-hidden bg-gradient-to-r from-[#2e1065] via-[#6d28d9] to-[#7c3aed] rounded-3xl p-6 sm:p-8 text-white shadow-[0_18px_45px_rgba(109,40,217,0.28)]">
+            <div className="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-fuchsia-400/20 blur-3xl pointer-events-none" />
+            <div className="absolute right-20 -bottom-16 w-48 h-48 rounded-full bg-amber-300/15 blur-3xl pointer-events-none" />
 
-          {/* 🟣 পার্পল ব্যানার */}
-          <div className="relative bg-gradient-to-r from-[#7c3aed] via-[#8b5cf6] to-[#9333ea] rounded-3xl p-6 sm:p-9 text-white overflow-hidden shadow-lg">
-            <div className="relative z-10 max-w-xl">
-              <h2 className="text-2xl sm:text-3xl font-black mb-1.5 leading-tight flex items-center gap-2">
-                আস্সালামু আলাইকুম, {displayName}! 👋
-              </h2>
-              <p className="text-purple-100 text-xs sm:text-sm mb-5 font-semibold">
-                আজকে আপনি কোন সরকারি সেবাটি নিতে চান?
-              </p>
-              
-              <button
-                onClick={() => {
-                  if (!isRegistered) {
-                    setAuthModalOpen(true)
-                    return
-                  }
-                  router.push('/dashboard/balance')
-                }}
-                className="inline-flex items-center gap-2 bg-white text-purple-900 px-6 py-2.5 rounded-2xl font-black text-xs sm:text-sm shadow-md hover:bg-purple-50 transition cursor-pointer"
-              >
-                <Wallet size={16} className="text-purple-700" />
-                <span>ব্যালেন্স যোগ করুন</span>
-              </button>
+            <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div>
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-[11px] font-bold text-amber-200 mb-3">
+                  <Sparkles size={13} />
+                  <span>অ্যাকাউন্ট ধরন: {profile?.account_type || 'Free'} • {services.length}+ সক্রিয় সেবা</span>
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-black mb-1.5 leading-tight">
+                  আস্সালামু আলাইকুম, {displayName}! 👋
+                </h2>
+                <p className="text-purple-100 text-xs sm:text-sm font-medium max-w-xl">
+                  আজকে আপনি কোন সরকারি সেবাটি নিতে চান? নিচের যেকোনো সেবায় ক্লিক করে সহজেই অর্ডার করতে পারবেন।
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <div className="px-4 py-2.5 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/20">
+                  <p className="text-[10px] text-purple-200 font-bold">আপনার ব্যালেন্স</p>
+                  <p className="text-lg font-black text-amber-300 font-mono">৳ {profile?.balance || 0}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => router.push('/dashboard/balance')}
+                  className="inline-flex items-center gap-2 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-400 hover:from-amber-200 hover:to-orange-300 text-slate-950 px-6 py-3.5 rounded-2xl font-black text-xs sm:text-sm shadow-lg hover:-translate-y-0.5 transition cursor-pointer"
+                >
+                  <Wallet size={17} />
+                  <span>রিচার্জ করুন</span>
+                  <ArrowRight size={16} />
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* ক্যাটাগরি বাটনসমূহ */}
-          {/*<div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar"> */}
-             <div className="flex flex-wrap gap-2">
+          {/* 2 Clean Quick-Action Cards Below Welcome Card */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div
+              onClick={() => router.push('/dashboard/orders')}
+              className="group bg-white rounded-3xl p-4 sm:p-5 border border-purple-100 hover:border-indigo-400 shadow-sm hover:shadow-lg transition-all cursor-pointer flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center group-hover:scale-105 transition shrink-0">
+                  <Clock size={22} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-900">আমার অর্ডার লিস্ট</h3>
+                  <p className="text-[11px] text-slate-500 font-semibold mt-0.5">সকল আবেদনের লাইভ স্ট্যাটাস দেখুন</p>
+                </div>
+              </div>
+              <ArrowRight size={18} className="text-indigo-500 shrink-0 group-hover:translate-x-0.5 transition" />
+            </div>
+
+            <div
+              onClick={() => router.push('/dashboard/withdraw')}
+              className="group bg-white rounded-3xl p-4 sm:p-5 border border-purple-100 hover:border-emerald-400 shadow-sm hover:shadow-lg transition-all cursor-pointer flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center group-hover:scale-105 transition shrink-0">
+                  <ShieldCheck size={22} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-900">উইথড্র / টাকা তুলুন</h3>
+                  <p className="text-[11px] text-slate-500 font-semibold mt-0.5">bKash ও Nagad-এ দ্রুত পেমেন্ট</p>
+                </div>
+              </div>
+              <ArrowRight size={18} className="text-emerald-600 shrink-0 group-hover:translate-x-0.5 transition" />
+            </div>
+          </div>
+
+          {/* Mobile Search Box */}
+          <div className="sm:hidden relative">
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="সেবা খুঁজুন..."
+              className="w-full pl-10 pr-4 py-3 text-xs bg-white border border-purple-100 rounded-2xl text-slate-900 shadow-xs"
+            />
+          </div>
+
+          {/* Categories */}
+          <div className="flex flex-wrap gap-2">
             {categories.map(cat => {
               const isActive = activeCategory === cat.id
               return (
                 <button
                   key={cat.id}
                   onClick={() => setActiveCategory(cat.id)}
-                  className={`flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-bold whitespace-nowrap transition cursor-pointer border ${
+                  className={`flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-bold transition cursor-pointer border ${
                     isActive
                       ? 'bg-[#7c3aed] text-white border-[#7c3aed] shadow-md'
-                      : 'bg-white text-gray-700 border-gray-200 hover:border-purple-300 hover:text-purple-700'
+                      : 'bg-white text-gray-700 border-purple-100 hover:border-purple-300 hover:text-purple-700'
                   }`}
                 >
                   {cat.icon} {cat.label}
@@ -841,528 +549,212 @@ export default function DashboardPage() {
             })}
           </div>
 
-          {/* সার্ভিস কার্ড গ্রিড */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-5">
-            {filteredServices.map((service, index) => {
-              const currentBalance = profile?.balance || 0
-              const needsRecharge = currentBalance < service.price
-
-              return (
-                <div
-                  key={`${service.id}-${index}`}
-                  onClick={() => handleServiceClick(service)}
-                  className="bg-white hover:bg-gradient-to-br hover:from-white hover:to-purple-50/40 rounded-3xl p-5 flex flex-col items-center text-center border border-purple-100/70 shadow-sm hover:shadow-lg hover:border-purple-300 hover:-translate-y-1 transition group cursor-pointer relative"
-                >
-                  {service.deliveryTime && (
-                    <div className="absolute top-3 right-3 bg-amber-100 text-amber-800 text-[9px] font-black px-2 py-0.5 rounded-full border border-amber-200">
-                      ⏱ {service.deliveryTime}
-                    </div>
-                  )}
-
-                  <div className={`w-14 h-14 sm:w-16 sm:h-16 ${service.color || 'bg-purple-50 text-purple-600'} rounded-2xl flex items-center justify-center text-3xl mb-3.5 group-hover:scale-110 transition shadow-xs`}>
-                    {service.icon}
+          {/* Polished Services Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+            {filteredServices.map((service, index) => (
+              <div
+                key={`${service.id}-${index}`}
+                onClick={() => handleServiceClick(service)}
+                className="bg-white hover:bg-gradient-to-b hover:from-white hover:to-purple-50/50 rounded-3xl p-4 sm:p-5 flex flex-col items-center text-center border border-purple-100/80 shadow-xs hover:shadow-xl hover:border-purple-300 hover:-translate-y-1 transition-all cursor-pointer relative group"
+              >
+                {service.deliveryTime && (
+                  <div className="absolute top-3 right-3 bg-amber-50 text-amber-800 text-[9px] font-black px-2 py-0.5 rounded-full border border-amber-200">
+                    ⏱ {service.deliveryTime}
                   </div>
-                  <p className="text-xs sm:text-sm font-black text-slate-800 leading-snug mb-3 line-clamp-2">
-                    {service.title}
-                  </p>
-                  
-                  <div className="inline-flex items-center bg-purple-50 text-purple-700 px-3 py-1 rounded-full text-[11px] font-black border border-purple-200/60 font-mono">
-                    ৳ {service.price}
-                  </div>
-
-                  <div className="mt-3 pt-2 border-t border-purple-50 w-full text-[10px] font-bold">
-                    {!isRegistered ? (
-                      <span className="text-indigo-600 font-bold">সেবা নিন →</span>
-                    ) : needsRecharge ? (
-                      <span className="text-amber-600 font-bold">রিচার্জ লাগবে →</span>
-                    ) : (
-                      <span className="text-emerald-600 font-bold">সেবা ওপেন করুন →</span>
-                    )}
-                  </div>
+                )}
+                <div className={`w-14 h-14 sm:w-16 sm:h-16 ${service.color || 'bg-purple-50 text-purple-600'} rounded-2xl flex items-center justify-center text-3xl mb-3 shadow-xs group-hover:scale-110 transition-transform`}>
+                  {service.icon}
                 </div>
-              )
-            })}
+                <p className="text-xs sm:text-sm font-black text-slate-800 leading-snug mb-3 line-clamp-2 min-h-[2.3rem]">
+                  {service.title}
+                </p>
+                <div className="mt-auto w-full pt-2.5 border-t border-purple-50 flex items-center justify-between gap-1">
+                  <span className="bg-purple-50 text-purple-700 px-2.5 py-1 rounded-full text-[11px] font-black font-mono border border-purple-100">
+                    ৳ {service.price}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-700 group-hover:text-purple-700">
+                    <ShoppingBag size={11} />
+                    <span>অর্ডার</span>
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
-
         </main>
       </div>
 
-      {/* ── 🔥 সেবা অর্ডার উইন্ডো ── */}
-      {activeService && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-fade-in overflow-y-auto" onClick={() => setActiveService(null)}>
-          <div className="bg-white rounded-3xl w-full max-w-lg p-5 sm:p-7 shadow-2xl border border-purple-100 max-h-[92vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
-            
-            {/* সার্ভিস হেডার */}
-            <div className="flex items-center justify-between pb-4 border-b border-purple-50 shrink-0">
-              <div className="flex items-center gap-3.5">
-                <div className={`w-12 h-12 rounded-2xl ${activeService.color || 'bg-purple-50 text-purple-600'} flex items-center justify-center text-2xl shadow-sm border border-purple-100 shrink-0`}>
-                  {activeService.icon}
-                </div>
-                <div>
-                  <h3 className="text-base sm:text-lg font-black text-slate-900 leading-tight">{activeService.title}</h3>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <p className="text-[#7c3aed] font-black text-xs sm:text-sm font-mono">চার্জ: ৳ {activeService.price}</p>
-                    {activeService.deliveryTime && (
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        isNewBirthService ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                      }`}>
-                        ⏱ সময়: {activeService.deliveryTime}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-              <button onClick={() => setActiveService(null)} className="p-2 text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-100 transition cursor-pointer">
-                <X size={18} />
+      {/* Auth Modal */}
+      {authModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/70 backdrop-blur-xs" onClick={() => setAuthModalOpen(false)}>
+          <div className="bg-white rounded-3xl w-full max-w-[420px] p-6 relative overflow-hidden shadow-2xl" onClick={e => e.stopPropagation()}>
+            <button onClick={() => setAuthModalOpen(false)} className="absolute top-3 right-3 p-2 text-slate-400 hover:text-slate-700 cursor-pointer"><X size={18} /></button>
+            <div className="text-center mb-4">
+              <div className="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-purple-600 to-indigo-700 flex items-center justify-center text-white font-black text-xl mb-2">ন</div>
+              <h3 className="text-lg font-black text-slate-900">নাগরিক সেবা একাউন্ট</h3>
+            </div>
+
+            <div className="p-1 rounded-xl bg-slate-100 flex gap-1 mb-4">
+              <button
+                type="button"
+                onClick={() => setAuthTab('register')}
+                className={`flex-1 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${authTab === 'register' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-600'}`}
+              >
+                রেজিস্ট্রেশন
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthTab('login')}
+                className={`flex-1 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${authTab === 'login' ? 'bg-purple-600 text-white shadow-sm' : 'text-slate-600'}`}
+              >
+                লগইন
               </button>
             </div>
 
-            {/* ফর্ম বডি */}
-            <div className="py-4 overflow-y-auto space-y-4">
-
-              {/* 🌟 কেইস ০: 🏡 ভূমি সেবার ১২টি অফিসিয়াল ফর্ম */}
-              {isLandOfficialService ? (
-                <div className="space-y-3.5">
-                  <div className="p-3 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-2xl flex items-start gap-2.5 text-emerald-900">
-                    <CheckCircle2 size={18} className="text-emerald-600 shrink-0 mt-0.5" />
-                    <div>
-                      <h5 className="text-xs font-black">সরকারি অফিসিয়াল ফরম্যাট ({activeService.title})</h5>
-                      <p className="text-[10px] text-emerald-700 font-semibold mt-0.5">
-                        {activeService.officialNote || 'নিচের প্রয়োজনীয় তথ্যগুলো সঠিকভাবে পূরণ করে আবেদন জমা দিন।'}
-                      </p>
-                    </div>
-                  </div>
-
-                  {(activeService.fields as LandFormField[]).map((field) => (
-                    <div key={field.name}>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                        {field.label} {field.required && <span className="text-red-500">*</span>}
-                      </label>
-
-                      {field.type === 'select' ? (
-                        <select
-                          value={landFormValues[field.name] || ''}
-                          onChange={e => setLandFormValues(prev => ({ ...prev, [field.name]: e.target.value }))}
-                          className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800"
-                        >
-                          {field.options?.map(opt => (
-                            <option key={opt} value={opt}>{opt}</option>
-                          ))}
-                        </select>
-                      ) : field.type === 'textarea' ? (
-                        <textarea
-                          rows={2}
-                          value={landFormValues[field.name] || ''}
-                          onChange={e => setLandFormValues(prev => ({ ...prev, [field.name]: e.target.value }))}
-                          placeholder={field.placeholder || ''}
-                          className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800 resize-none"
-                        />
-                      ) : field.type === 'file' ? (
-                        <label className="flex flex-col items-center justify-center p-3.5 border-2 border-dashed border-purple-300 rounded-xl bg-purple-50/30 hover:bg-purple-50/70 transition cursor-pointer text-center">
-                          <Upload size={18} className="text-purple-600 mb-1" />
-                          <span className="text-[11px] font-bold text-slate-700">{field.label}</span>
-                          <span className="text-[10px] text-purple-600 font-semibold mt-0.5">
-                            {landFormFiles[field.name] ? `✅ ${landFormFiles[field.name]}` : 'ফাইল / ছবি সিলেক্ট করুন (PDF/Image)'}
-                          </span>
-                          <input
-                            type="file"
-                            accept="image/*,.pdf"
-                            className="hidden"
-                            onChange={e => handleLandFileUpload(field.name, e)}
-                          />
-                        </label>
-                      ) : (
-                        <input
-                          type="text"
-                          value={landFormValues[field.name] || ''}
-                          onChange={e => setLandFormValues(prev => ({ ...prev, [field.name]: e.target.value }))}
-                          placeholder={field.placeholder || ''}
-                          className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800"
-                        />
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : isNewIdCardService ? (
-                /* 🌟 কেইস ১: নতুন আইডি কার্ড ফর্ম */
-                <div className="space-y-4">
-                  <div className="p-3 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-2xl flex items-start gap-2.5 text-blue-800">
-                    <CheckCircle2 size={18} className="text-blue-600 shrink-0 mt-0.5" />
-                    <div>
-                      <h5 className="text-xs font-black">নতুন আইডি কার্ডের প্রয়োজনীয় তথ্য</h5>
-                      <p className="text-[10px] text-blue-700 font-semibold mt-0.5">নিচের প্রয়োজনীয় তথ্যগুলো পূরণ করুন। প্রযোজ্য না হলে সেই ঘরটি ফাঁকা রাখতে পারবেন।</p>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      আবেদনকারীর পূর্ণ নাম <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={newNidForm.applicantName}
-                      onChange={e => setNewNidForm({ ...newNidForm, applicantName: e.target.value })}
-                      placeholder="পূর্ণ নাম লিখুন"
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800"
-                      autoFocus
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      জন্ম নিবন্ধন সনদের তথ্য <span className="text-red-500">*</span>
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={newNidForm.birthRegistration}
-                      onChange={e => setNewNidForm({ ...newNidForm, birthRegistration: e.target.value })}
-                      placeholder="জন্ম নিবন্ধন নম্বর / জন্ম নিবন্ধনের প্রয়োজনীয় তথ্য"
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800 resize-none"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                        বাবার NID-এর তথ্য <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={newNidForm.fatherNid}
-                        onChange={e => setNewNidForm({ ...newNidForm, fatherNid: e.target.value })}
-                        placeholder="বাবার NID নম্বর / তথ্য"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                        মায়ের NID-এর তথ্য <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={newNidForm.motherNid}
-                        onChange={e => setNewNidForm({ ...newNidForm, motherNid: e.target.value })}
-                        placeholder="মায়ের NID নম্বর / তথ্য"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      নিজের শিক্ষাগত সনদ (যদি থাকে)
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={newNidForm.educationCertificate}
-                      onChange={e => setNewNidForm({ ...newNidForm, educationCertificate: e.target.value })}
-                      placeholder="সনদের নাম / বোর্ড / প্রতিষ্ঠান / প্রয়োজনীয় তথ্য"
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800 resize-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      নাগরিকত্ব/ঠিকানার সনদের তথ্য <span className="text-red-500">*</span>
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={newNidForm.citizenshipCertificate}
-                      onChange={e => setNewNidForm({ ...newNidForm, citizenshipCertificate: e.target.value })}
-                      placeholder="সনদের নম্বর / ইউনিয়ন বা পৌরসভা / প্রয়োজনীয় তথ্য"
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800 resize-none"
-                    />
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-purple-50/60 border border-purple-100 space-y-3">
-                    <label className="block text-xs font-black text-slate-800">বৈবাহিক অবস্থা <span className="text-red-500">*</span></label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setNewNidForm({ ...newNidForm, married: 'না', spouseNid: '', marriageProof: '' })}
-                        className={`py-2.5 rounded-xl text-xs font-bold border transition cursor-pointer ${newNidForm.married === 'না' ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-slate-600 border-slate-200'}`}
-                      >
-                        অবিবাহিত
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setNewNidForm({ ...newNidForm, married: 'হ্যাঁ' })}
-                        className={`py-2.5 rounded-xl text-xs font-bold border transition cursor-pointer ${newNidForm.married === 'হ্যাঁ' ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-slate-600 border-slate-200'}`}
-                      >
-                        বিবাহিত
-                      </button>
-                    </div>
-
-                    {newNidForm.married === 'হ্যাঁ' && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-700 mb-1">স্বামী/স্ত্রীর NID <span className="text-red-500">*</span></label>
-                          <input
-                            type="text"
-                            value={newNidForm.spouseNid}
-                            onChange={e => setNewNidForm({ ...newNidForm, spouseNid: e.target.value })}
-                            placeholder="স্বামী/স্ত্রীর NID নম্বর"
-                            className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-purple-400 text-xs font-semibold text-slate-800"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-700 mb-1">বিবাহের প্রমাণপত্র <span className="text-red-500">*</span></label>
-                          <input
-                            type="text"
-                            value={newNidForm.marriageProof}
-                            onChange={e => setNewNidForm({ ...newNidForm, marriageProof: e.target.value })}
-                            placeholder="কাবিন/বিবাহের প্রমাণের তথ্য"
-                            className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-purple-400 text-xs font-semibold text-slate-800"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      ঠিকানার প্রমাণ <span className="text-red-500">*</span>
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={newNidForm.addressProof}
-                      onChange={e => setNewNidForm({ ...newNidForm, addressProof: e.target.value })}
-                      placeholder="বিদ্যুৎ বিল / হোল্ডিং ট্যাক্স / অন্যান্য ঠিকানার প্রমাণের তথ্য"
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800 resize-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      নির্ধারিত ফরম ও প্রয়োজনীয় তথ্য
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={newNidForm.prescribedFormInfo}
-                      onChange={e => setNewNidForm({ ...newNidForm, prescribedFormInfo: e.target.value })}
-                      placeholder="ফরম নম্বর / অন্যান্য প্রয়োজনীয় তথ্য"
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800 resize-none"
-                    />
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200/80">
-                    <p className="text-xs font-black text-amber-900 flex items-center gap-1.5">
-                      <ShieldCheck size={16} className="text-amber-700" />
-                      <span>বায়োমেট্রিক তথ্য</span>
-                    </p>
-                    <p className="text-[10px] text-amber-800 font-semibold mt-1.5 leading-relaxed">
-                      ছবি, আঙুলের ছাপ ও অন্যান্য বায়োমেট্রিক তথ্য নির্বাচন অফিসে দিতে হবে।
-                    </p>
-                  </div>
-                </div>
-              ) : isNewBirthService ? (
-                /* 🌟 কেইস ২: নতুন জন্মনিবন্ধন ফর্ম */
-                <div className="space-y-3.5">
-                  <div className="p-3 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-2xl flex items-center gap-2.5 text-emerald-800">
-                    <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
-                    <div>
-                      <h5 className="text-xs font-black">২৪ ঘণ্টার মধ্যেই অনলাইন হবে!</h5>
-                      <p className="text-[10px] text-emerald-700 font-semibold">নিচে দেওয়া সঠিক তথ্যগুলো পূরণ করে আবেদন জমা দিন।</p>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      বাচ্চার নাম (বাংলা ও ইংরেজি) <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={birthForm.childName}
-                      onChange={e => setBirthForm({ ...birthForm, childName: e.target.value })}
-                      placeholder=""
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        মাতার NID / জন্মনিবন্ধন নম্বর <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={birthForm.motherNidOrBirth}
-                        onChange={e => setBirthForm({ ...birthForm, motherNidOrBirth: e.target.value })}
-                        placeholder="মাতার NID বা জন্মনিবন্ধন নং"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        পিতার NID / জন্মনিবন্ধন নম্বর <span className="text-red-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={birthForm.fatherNidOrBirth}
-                        onChange={e => setBirthForm({ ...birthForm, fatherNidOrBirth: e.target.value })}
-                        placeholder="পিতার NID বা জন্মনিবন্ধন নং"
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      জন্মতারিখ, সময় ও স্থান <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={birthForm.birthDateTimePlace}
-                      onChange={e => setBirthForm({ ...birthForm, birthDateTimePlace: e.target.value })}
-                      placeholder=""
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      স্থায়ী ঠিকানা <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={birthForm.permanentAddress}
-                      onChange={e => setBirthForm({ ...birthForm, permanentAddress: e.target.value })}
-                      placeholder="গ্রাম/মহল্লা, ডাকঘর, উপজেলা, জেলা"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      অভিভাবকের ফোন নম্বর <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="tel"
-                      required
-                      value={birthForm.guardianPhone}
-                      onChange={e => setBirthForm({ ...birthForm, guardianPhone: e.target.value })}
-                      placeholder="01XXXXXXXXX"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800"
-                    />
-                  </div>
-                </div>
-              ) : isCorrectionService ? (
-                /* 🌟 কেইস ৩: আইডি কার্ড সংশোধন ফর্ম */
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      বর্তমান NID নম্বর / মোবাইল নম্বর <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={orderInput}
-                      onChange={e => setOrderInput(e.target.value)}
-                      placeholder="আপনার বর্তমান জাতীয় পরিচয়পত্র নম্বর দিন"
-                      className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800"
-                      autoFocus
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
-                      <span>সংশোধিত তথ্যের চাহিদা (কী পরিবর্তন হবে)</span>
-                      <span className="text-[10px] text-purple-600 font-bold">*অবশ্যই দিন</span>
-                    </label>
-                    <textarea
-                      rows={3}
-                      value={correctionDetails}
-                      onChange={e => setCorrectionDetails(e.target.value)}
-                      placeholder="আপনি ঠিক কি কি সংশোধন করতে চান বিস্তারিত লিখুন (যেমন: নতুন নাম / সঠিক জন্মতারিখ / কাঙ্ক্ষিত ঠিকানা)..."
-                      className="w-full px-4 py-3 bg-purple-50/40 border border-purple-100 rounded-2xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-medium text-slate-800 resize-none leading-relaxed"
-                    />
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200/80 space-y-3">
-                    <p className="text-xs font-black text-amber-900 flex items-center gap-1.5">
-                      <ImageIcon size={16} className="text-amber-700" />
-                      <span>আইডি কার্ড এবং জন্ম নিবন্ধনএর ছবি এখানে জমা দিন</span>
-                    </p>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <label className="flex flex-col items-center justify-center p-3.5 border-2 border-dashed border-amber-300 rounded-xl bg-white hover:bg-amber-50/50 transition cursor-pointer text-center">
-                        <Upload size={18} className="text-amber-600 mb-1" />
-                        <span className="text-[11px] font-bold text-slate-700">আইডি কার্ডের ছবি</span>
-                        <span className="text-[9px] text-slate-400 mt-0.5">
-                          {uploadedFiles.nidImage ? `✅ ${uploadedFiles.nidImage}` : 'ছবি সিলেক্ট করুন'}
-                        </span>
-                        <input
-                          type="file"
-                          accept="image/*,.pdf"
-                          className="hidden"
-                          onChange={e => handleFileUpload('nidImage', e)}
-                        />
-                      </label>
-
-                      <label className="flex flex-col items-center justify-center p-3.5 border-2 border-dashed border-amber-300 rounded-xl bg-white hover:bg-amber-50/50 transition cursor-pointer text-center">
-                        <Upload size={18} className="text-amber-600 mb-1" />
-                        <span className="text-[11px] font-bold text-slate-700">জন্ম নিবন্ধনের ছবি</span>
-                        <span className="text-[9px] text-slate-400 mt-0.5">
-                          {uploadedFiles.birthImage ? `✅ ${uploadedFiles.birthImage}` : 'ছবি সিলেক্ট করুন'}
-                        </span>
-                        <input
-                          type="file"
-                          accept="image/*,.pdf"
-                          className="hidden"
-                          onChange={e => handleFileUpload('birthImage', e)}
-                        />
-                      </label>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                /* 🌟 কেইস ৪: অন্যান্য সাধারণ সেবা */
+            <form onSubmit={handleAuthSubmit} className="space-y-3">
+              {authTab === 'register' && (
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    {activeService.inputLabel || 'প্রয়োজনীয় তথ্য (NID / ফরম নম্বর)'}
-                  </label>
-                  <input
-                    type="text"
-                    value={orderInput}
-                    onChange={e => setOrderInput(e.target.value)}
-                    placeholder={activeService.inputPlaceholder || 'এখানে লিখুন...'}
-                    className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-purple-400 focus:bg-white text-xs sm:text-sm font-semibold text-slate-800"
-                    autoFocus
-                  />
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">আপনার পূর্ণ নাম</label>
+                  <input type="text" required placeholder="আপনার পুরো নাম লিখুন" value={authForm.name} onChange={e => setAuthForm({ ...authForm, name: e.target.value })} className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold" />
                 </div>
               )}
-
-            </div>
-
-            {/* বাটনসমূহ */}
-            <div className="pt-3 border-t border-slate-100 flex gap-3 shrink-0">
-              <button 
-                type="button"
-                onClick={() => setActiveService(null)} 
-                className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 rounded-2xl font-bold text-slate-600 text-xs sm:text-sm transition cursor-pointer"
-              >
-                বাতিল
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">মোবাইল নম্বর</label>
+                <div className="relative">
+                  <Phone size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input type="tel" required placeholder="01XXXXXXXXX" value={authForm.phone} onChange={e => setAuthForm({ ...authForm, phone: e.target.value })} className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">পাসওয়ার্ড</label>
+                <div className="relative">
+                  <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input type={showPassword ? 'text' : 'password'} required placeholder="পাসওয়ার্ড দিন" value={authForm.password} onChange={e => setAuthForm({ ...authForm, password: e.target.value })} className="w-full pl-9 pr-9 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold" />
+                  <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 cursor-pointer">
+                    {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                  </button>
+                </div>
+              </div>
+              <button type="submit" disabled={authLoading} className="w-full py-3 bg-gradient-to-r from-purple-700 to-indigo-600 text-white font-bold text-xs rounded-xl cursor-pointer disabled:opacity-50">
+                {authLoading ? 'প্রক্রিয়াধীন...' : (authTab === 'register' ? 'রেজিস্ট্রেশন সম্পন্ন করুন →' : 'লগইন করুন →')}
               </button>
-              <button 
-                type="button"
-                onClick={() => handlePlaceOrder(activeService)} 
-                disabled={submitting} 
-                className="flex-1 py-3 bg-[#7c3aed] hover:bg-purple-700 text-white rounded-2xl font-bold flex items-center justify-center gap-2 shadow-lg text-xs sm:text-sm transition cursor-pointer disabled:opacity-50"
-              >
-                {submitting ? 'লোড হচ্ছে...' : <><Send size={15} /><span>{(isNewBirthService || isNewIdCardService || isLandOfficialService) ? 'আবেদন জমা দিন' : 'অর্ডার কনফার্ম করুন'}</span></>}
-              </button>
-            </div>
-
+            </form>
           </div>
         </div>
       )}
 
+      {/* Service Order Modal */}
+      {activeService && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs" onClick={() => setActiveService(null)}>
+          <div className="bg-white rounded-3xl w-full max-w-lg p-5 sm:p-7 shadow-2xl border border-purple-100 max-h-[92vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between pb-4 border-b border-purple-50 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className={`w-12 h-12 rounded-2xl ${activeService.color || 'bg-purple-50'} flex items-center justify-center text-2xl shrink-0`}>
+                  {activeService.icon}
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-black text-slate-900">{activeService.title}</h3>
+                  <p className="text-[#7c3aed] font-black text-xs sm:text-sm font-mono">চার্জ: ৳ {activeService.price}</p>
+                </div>
+              </div>
+              <button onClick={() => setActiveService(null)} className="p-2 text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-100 cursor-pointer"><X size={18} /></button>
+            </div>
+
+            <div className="py-4 overflow-y-auto space-y-4">
+              {!isRegistered ? (
+                <div className="p-3.5 rounded-2xl bg-purple-50 border border-purple-200 flex items-center justify-between gap-2.5">
+                  <span className="text-xs text-purple-950 font-bold">🔒 অর্ডার করতে আগে লগইন বা রেজিস্ট্রেশন করুন</span>
+                  <button type="button" onClick={() => { setAuthTab('register'); setAuthModalOpen(true) }} className="px-3.5 py-1.5 rounded-xl bg-[#7c3aed] text-white text-xs font-black shrink-0 cursor-pointer">
+                    রেজিস্ট্রেশন / লগইন
+                  </button>
+                </div>
+              ) : (profile?.balance || 0) < activeService.price ? (
+                <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-2.5">
+                  <span className="text-xs text-amber-950 font-bold">⚠️ আপনার ব্যালেন্স ৳ {profile?.balance || 0}। অর্ডার করতে ৳ {activeService.price} প্রয়োজন।</span>
+                  <button type="button" onClick={() => router.push('/dashboard/balance')} className="px-3.5 py-1.5 rounded-xl bg-amber-500 text-white text-xs font-black shrink-0 cursor-pointer">
+                    ⚡ রিচার্জ করুন →
+                  </button>
+                </div>
+              ) : null}
+
+              {isLandOfficialService ? (
+                <div className="space-y-3">
+                  <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-start gap-2 text-emerald-900">
+                    <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" />
+                    <p className="text-[11px] font-bold">{activeService.officialNote || 'নিচের প্রয়োজনীয় তথ্যগুলো পূরণ করুন।'}</p>
+                  </div>
+                  {(activeService.fields as LandFormField[]).map((field) => (
+                    <div key={field.name}>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        {field.label} {field.required && <span className="text-red-500">*</span>}
+                      </label>
+                      {field.type === 'select' ? (
+                        <select value={landFormValues[field.name] || ''} onChange={e => setLandFormValues(prev => ({ ...prev, [field.name]: e.target.value }))} className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold">
+                          {field.options?.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                        </select>
+                      ) : field.type === 'textarea' ? (
+                        <textarea rows={2} value={landFormValues[field.name] || ''} onChange={e => setLandFormValues(prev => ({ ...prev, [field.name]: e.target.value }))} placeholder={field.placeholder || ''} className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold resize-none" />
+                      ) : field.type === 'file' ? (
+                        <label className="flex flex-col items-center p-3 border-2 border-dashed border-purple-300 rounded-xl bg-purple-50/30 cursor-pointer text-center">
+                          <Upload size={16} className="text-purple-600 mb-1" />
+                          <span className="text-[10px] font-bold text-purple-700">{landFormFiles[field.name] ? `✅ ${landFormFiles[field.name]}` : 'ফাইল / ছবি সিলেক্ট করুন'}</span>
+                          <input type="file" accept="image/*,.pdf" className="hidden" onChange={e => handleLandFileUpload(field.name, e)} />
+                        </label>
+                      ) : (
+                        <input type="text" value={landFormValues[field.name] || ''} onChange={e => setLandFormValues(prev => ({ ...prev, [field.name]: e.target.value }))} placeholder={field.placeholder || ''} className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold" />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : isNewBirthService ? (
+                <div className="space-y-3">
+                  <input type="text" placeholder="বাচ্চার নাম (বাংলা ও ইংরেজি) *" value={birthForm.childName} onChange={e => setBirthForm({ ...birthForm, childName: e.target.value })} className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold" />
+                  <input type="text" placeholder="মাতার NID / জন্মনিবন্ধন নম্বর *" value={birthForm.motherNidOrBirth} onChange={e => setBirthForm({ ...birthForm, motherNidOrBirth: e.target.value })} className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold" />
+                  <input type="text" placeholder="পিতার NID / জন্মনিবন্ধন নম্বর *" value={birthForm.fatherNidOrBirth} onChange={e => setBirthForm({ ...birthForm, fatherNidOrBirth: e.target.value })} className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold" />
+                  <input type="text" placeholder="জন্মতারিখ, সময় ও স্থান" value={birthForm.birthDateTimePlace} onChange={e => setBirthForm({ ...birthForm, birthDateTimePlace: e.target.value })} className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold" />
+                  <input type="text" placeholder="স্থায়ী ঠিকানা" value={birthForm.permanentAddress} onChange={e => setBirthForm({ ...birthForm, permanentAddress: e.target.value })} className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold" />
+                  <input type="tel" placeholder="অভিভাবকের ফোন নম্বর" value={birthForm.guardianPhone} onChange={e => setBirthForm({ ...birthForm, guardianPhone: e.target.value })} className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold" />
+                </div>
+              ) : isCorrectionService ? (
+                <div className="space-y-3">
+                  <input type="text" placeholder="বর্তমান NID নম্বর / মোবাইল নম্বর *" value={orderInput} onChange={e => setOrderInput(e.target.value)} className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-semibold" autoFocus />
+                  <textarea rows={3} placeholder="সংশোধিত তথ্যের চাহিদা (কী পরিবর্তন হবে) *" value={correctionDetails} onChange={e => setCorrectionDetails(e.target.value)} className="w-full px-4 py-3 bg-purple-50/40 border border-purple-100 rounded-2xl text-xs font-semibold resize-none" />
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="p-3 border-2 border-dashed border-amber-300 rounded-xl bg-amber-50/40 text-center cursor-pointer text-[11px] font-bold">
+                      {uploadedFiles.nidImage ? `✅ ${uploadedFiles.nidImage}` : 'আইডি কার্ডের ছবি'}
+                      <input type="file" accept="image/*,.pdf" className="hidden" onChange={e => handleFileUpload('nidImage', e)} />
+                    </label>
+                    <label className="p-3 border-2 border-dashed border-amber-300 rounded-xl bg-amber-50/40 text-center cursor-pointer text-[11px] font-bold">
+                      {uploadedFiles.birthImage ? `✅ ${uploadedFiles.birthImage}` : 'জন্ম নিবন্ধনের ছবি'}
+                      <input type="file" accept="image/*,.pdf" className="hidden" onChange={e => handleFileUpload('birthImage', e)} />
+                    </label>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">{activeService.inputLabel || 'প্রয়োজনীয় তথ্য (NID / ফরম নম্বর)'}</label>
+                  <input type="text" value={orderInput} onChange={e => setOrderInput(e.target.value)} placeholder={activeService.inputPlaceholder || 'এখানে লিখুন...'} className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs sm:text-sm font-semibold" autoFocus />
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-slate-100 flex gap-3 shrink-0">
+              <button type="button" onClick={() => setActiveService(null)} className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 rounded-2xl font-bold text-slate-600 text-xs sm:text-sm cursor-pointer">বাতিল</button>
+              <button type="button" onClick={() => handlePlaceOrder(activeService)} disabled={submitting} className="flex-1 py-3 bg-[#7c3aed] hover:bg-purple-700 text-white rounded-2xl font-bold flex items-center justify-center gap-2 shadow-lg text-xs sm:text-sm cursor-pointer disabled:opacity-50">
+                <Send size={15} />
+                <span>{submitting ? 'লোড হচ্ছে...' : 'অর্ডার কনফার্ম করুন'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+  )
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#f3f0ff] flex items-center justify-center"><div className="w-12 h-12 border-4 border-[#7c3aed] border-t-transparent rounded-full animate-spin" /></div>}>
+      <DashboardContent />
+    </Suspense>
   )
 }

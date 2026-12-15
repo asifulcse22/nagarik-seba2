@@ -5,7 +5,7 @@ import Footer from '@/components/layout/Footer'
 import { categories, services as staticServices } from '@/lib/services'
 import { Search } from 'lucide-react'
 import Link from 'next/link'
-import { supabase } from '@/lib/supabase'
+// Neon Services API client
 
 const SERVICES_CACHE_KEY = 'nagarik_services_cache_v2'
 
@@ -37,14 +37,13 @@ export default function ServicesPage() {
     // ব্যাকগ্রাউন্ডে নীরবে ডাটাবেস থেকে আপডেট আনা (ইউজারকে লোডিং না দেখিয়ে)
     async function syncServicesInBackground() {
       try {
-        const { data, error } = await supabase
-          .from('services')
-          .select('*')
-          .order('created_at', { ascending: true })
+        const res = await fetch('/api/services')
+        if (!res.ok) return
+        const json = await res.json()
+        const data = json?.services
+        if (!Array.isArray(data) || data.length === 0) return
 
-        if (error || !data) return
-        
-        const mappedData = data.map(s => ({
+        const mappedData = data.map((s: any) => ({
           ...s,
           titleEn: s.title_en,
           inputLabel: s.input_label,
@@ -115,7 +114,7 @@ export default function ServicesPage() {
           {filteredServices.map(s => (
             <Link 
               key={s.id} 
-              href="/dashboard" 
+              href={`/dashboard?service=${encodeURIComponent(s.id)}`} 
               prefetch={true}
               className="bg-white rounded-2xl p-5 shadow-[0_4px_20px_rgba(0,0,0,0.03)] border border-gray-100 hover:shadow-[0_15px_40px_rgba(124,58,237,0.2)] hover:bg-gradient-to-br hover:from-violet-50 hover:to-fuchsia-50 hover:border-violet-200 hover:-translate-y-1.5 transition-all duration-300 service-card group relative overflow-hidden"
             >

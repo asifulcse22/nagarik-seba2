@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase'
+// Neon Admin API client
 
 const BKASH_NUMBER = '01XXXXXXXXX'  // ← আপনার আসল বিকাশ নাম্বার দিন
 
@@ -22,13 +22,12 @@ export default function AdminPage() {
     }, [])
 
     async function checkAdmin() {
-        const { data: { session } } = await supabase.auth.getSession()
-        if (!session) { router.push('/auth/login'); return }
+        const res = await fetch('/api/auth/session')
+        const data = await res.json()
+        const user = data?.user
+        if (!user) { router.push('/auth/login'); return }
 
-        const { data: profile } = await supabase
-            .from('profiles').select('role').eq('id', session.user.id).single()
-
-        if (!profile || profile.role !== 'admin') {
+        if (user.role !== 'admin') {
             router.push('/dashboard')
             return
         }
@@ -37,58 +36,42 @@ export default function AdminPage() {
     }
 
     async function loadAll() {
-        loadTransactions()
-        loadOrders()
-        loadUsers()
-    }
-
-    // ── Load data ─────────────────────────────────────
-    async function loadTransactions() {
-        const { data } = await supabase
-            .from('transactions')
-            .select('*, profiles(full_name, phone)')
-            .order('created_at', { ascending: false })
-        setTransactions(data || [])
-    }
-
-    async function loadOrders() {
-        const { data } = await supabase
-            .from('orders')
-            .select('*, profiles(full_name, phone)')
-            .order('created_at', { ascending: false })
-        setOrders(data || [])
-    }
-
-    async function loadUsers() {
-        const { data } = await supabase
-            .from('profiles')
-            .select('*')
-            .order('created_at', { ascending: false })
-        setUsers(data || [])
+        const res = await fetch('/api/admin')
+        if (!res.ok) return
+        const data = await res.json()
+        setTransactions(data.transactions || [])
+        setOrders(data.orders || [])
+        setUsers(data.users || [])
     }
 
     // ── Approve Transaction (balance যোগ হবে) ─────────
     async function approveTransaction(txn: any) {
         setSaving(true)
-        const { data, error } = await supabase.rpc('approve_transaction', {
-            p_transaction_id: txn.id
+        const res = await fetch('/api/admin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'approve_transaction', transactionId: txn.id }),
         })
+        const data = await res.json()
         setSaving(false)
 
-        if (error || !data?.success) {
-            showMsg('❌ ' + (error?.message || data?.message || 'সমস্যা হয়েছে।'))
+        if (!res.ok || !data?.success) {
+            showMsg('❌ ' + (data?.message || 'সমস্যা হয়েছে।'))
         } else {
             showMsg('✅ Balance যোগ হয়েছে!')
-            loadTransactions()
-            loadUsers()
+            loadAll()
         }
     }
 
     // ── Reject Transaction ────────────────────────────
     async function rejectTransaction(id: string) {
-        await supabase.from('transactions').update({ status: 'rejected' }).eq('id', id)
+        await fetch('/api/admin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'reject_transaction', transactionId: id }),
+        })
         showMsg('❌ Transaction বাতিল করা হয়েছে।')
-        loadTransactions()
+        loadAll()
     }
 
     // ── Update Order ──────────────────────────────────
@@ -96,13 +79,20 @@ export default function AdminPage() {
         e.preventDefault()
         if (!editOrder) return
         setSaving(true)
-        await supabase.from('orders')
-            .update({ status: editOrder.status, notes: editOrder.notes })
-            .eq('id', editOrder.id)
+        await fetch('/api/admin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'update_order',
+                orderId: editOrder.id,
+                status: editOrder.status,
+                notes: editOrder.notes,
+            }),
+        })
         setSaving(false)
         setEditOrder(null)
         showMsg('✅ Order আপডেট হয়েছে!')
-        loadOrders()
+        loadAll()
     }
 
     function showMsg(text: string) {
@@ -155,7 +145,7 @@ export default function AdminPage() {
                 </div>
                 <div style={{ display: 'flex', gap: 10 }}>
                     <a href="/dashboard" style={{ color: '#86efac', fontSize: 13, textDecoration: 'none' }}>🌐 Dashboard</a>
-                    <button onClick={() => supabase.auth.signOut().then(() => router.push('/auth/login'))}
+                    <button onClick={() => fetch('/api/auth/logout', { method: 'POST' }).then(() => router.push('/auth/login'))}
                         style={{ background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fca5a5', padding: '6px 14px', borderRadius: 8, cursor: 'pointer', fontSize: 13, fontFamily: 'Hind Siliguri, sans-serif' }}>
                         লগআউট
                     </button>

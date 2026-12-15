@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase'
+// Neon Orders API client
 import { Clock, CheckCircle, XCircle, AlertTriangle, ArrowLeft } from 'lucide-react' // ArrowLeft যোগ করা হয়েছে
 
 export default function OrdersPage() {
@@ -11,16 +11,15 @@ export default function OrdersPage() {
 
     useEffect(() => {
         const getOrders = async () => {
-            const { data: { session } } = await supabase.auth.getSession()
-            if (!session) { router.push('/auth/login'); return }
+            const sessionRes = await fetch('/api/auth/session')
+            const sessionData = await sessionRes.json()
+            if (!sessionData?.user) { router.push('/auth/login'); return }
 
-            const { data: ordersData } = await supabase
-                .from('orders')
-                .select('*')
-                .eq('user_id', session.user.id)
-                .order('created_at', { ascending: false })
-
-            setOrders(ordersData || [])
+            const ordersRes = await fetch('/api/orders')
+            if (ordersRes.ok) {
+                const data = await ordersRes.json()
+                setOrders(data.orders || [])
+            }
             setLoading(false)
         }
         getOrders()

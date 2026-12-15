@@ -3,7 +3,7 @@ import { useState, useEffect, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Eye, EyeOff, LogIn, Lock, CheckCircle, Phone } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
+// Neon Auth API client
 
 function LoginForm() {
   const router = useRouter()
@@ -16,9 +16,12 @@ function LoginForm() {
 
   useEffect(() => {
     if (searchParams.get('registered') === 'true') setJustRegistered(true)
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) router.push('/dashboard')
-    })
+    fetch('/api/auth/session')
+      .then(r => r.json())
+      .then(d => {
+        if (d?.user) router.push('/dashboard')
+      })
+      .catch(() => {})
   }, [searchParams, router])
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -33,43 +36,33 @@ function LoginForm() {
 
     setLoading(true)
 
-    let emailToLogin = form.identifier
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          identifier: form.identifier.trim(),
+          password: form.password,
+        }),
+      })
+      const data = await res.json()
 
-    if (!form.identifier.includes('@')) {
-      const { data: profile_email, error: profileError } = await supabase
-        .rpc('get_email_by_phone', { p_phone: form.identifier })
-
-      if (profileError || !profile_email || profile_email.length === 0) {
-        setError('এই ফোন নাম্বারটি খুঁজে পাওয়া যায়নি')
+      if (!res.ok) {
+        setError(data?.error || 'ইমেইল/ফোন বা পাসওয়ার্ড সঠিক নয়')
         setLoading(false)
         return
       }
 
-      emailToLogin = profile_email[0].email
-      if (!emailToLogin) {
-        setError('এই প্রোফাইলে কোনো ইমেইল পাওয়া যায়নি। দয়া করে ইমেইল দিয়ে লগইন করুন।')
-        setLoading(false)
-        return
+      if (data?.user) {
+        localStorage.setItem('bd_portal_user', JSON.stringify(data.user))
       }
-    }
 
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: emailToLogin,
-      password: form.password,
-    })
-
-    if (signInError) {
-      if (signInError.message.includes('Invalid login credentials')) {
-        setError('ইমেইল/ফোন বা পাসওয়ার্ড সঠিক নয়')
-      } else {
-        setError(signInError.message)
-      }
+      // লগইন সফল → ড্যাশবোর্ডে যান
+      router.push('/dashboard')
+    } catch {
+      setError('সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে')
       setLoading(false)
-      return
     }
-
-    // লগইন সফল → ড্যাশবোর্ডে যান
-    router.push('/dashboard')
   }
 
   return (

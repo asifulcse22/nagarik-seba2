@@ -10,6 +10,7 @@
     "cf-build": "opennextjs-cloudflare build --dangerouslyUseUnsupportedNextVersion"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@opennextjs/cloudflare": "^1.20.12",
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.47.10",

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, UserPlus, Phone, Mail, User, Lock, CreditCard, CheckCircle } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
+// Neon Auth API client
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -33,53 +33,40 @@ export default function RegisterPage() {
     if (form.password.length < 6) { setError('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে'); return }
     if (form.password !== form.confirmPassword) { setError('পাসওয়ার্ড মিলছে না'); return }
     if (!form.agreeTerms) { setError('শর্তাবলী মেনে নিতে হবে'); return }
-    if (!form.email) { setError('ইমেইল দিতে হবে (Supabase Authentication এর জন্য প্রয়োজন)'); return }
+    if (!form.email) { setError('ইমেইল দিতে হবে'); return }
 
     setLoading(true)
 
-    // ১. আগে চেক করো ফোন নাম্বারটি ব্যবহার হয়েছে কি না
-    const { data: existingProfile, error: profileError } = await supabase
-      .from('profiles')
-      .select('id')
-      .eq('phone', form.phone)
-      .maybeSingle()
-
-    if (existingProfile) {
-      setError('এই মোবাইল নম্বর দিয়ে আগেই রেজিস্ট্রেশন করা হয়েছে')
-      setLoading(false)
-      return
-    }
-
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email: form.email,
-      password: form.password,
-      options: {
-        data: {
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           full_name: form.name,
           phone: form.phone,
+          email: form.email,
           nid: form.nid || null,
-        }
-      }
-    })
+          password: form.password,
+        }),
+      })
+      const data = await res.json()
 
-    if (signUpError) {
-      if (signUpError.message.includes('already registered')) {
-        setError('এই ইমেইল দিয়ে আগেই রেজিস্ট্রেশন করা হয়েছে')
-      } else if (signUpError.message.includes('Database error saving new user')) {
-        setError('ডাটাবেজ এ সেভ করতে সমস্যা হচ্ছে। এই মোবাইল বা ইমেইল আগে ব্যবহার হয়ে থাকতে পারে।')
-      } else {
-        setError(signUpError.message)
+      if (!res.ok) {
+        setError(data?.error || 'রেজিস্ট্রেশন করতে সমস্যা হয়েছে')
+        setLoading(false)
+        return
       }
+
+      if (data?.user) {
+        localStorage.setItem('bd_portal_user', JSON.stringify(data.user))
+      }
+
       setLoading(false)
-      return
-    }
-
-    setLoading(false)
-    setSuccess(true)
-
-    // Email confirmation না থাকলে সরাসরি dashboard এ যাও
-    if (data.session) {
-      setTimeout(() => router.push('/dashboard'), 2000)
+      setSuccess(true)
+      setTimeout(() => router.push('/dashboard'), 1500)
+    } catch {
+      setError('সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে')
+      setLoading(false)
     }
   }
 
@@ -132,8 +119,8 @@ export default function RegisterPage() {
               </div>
               <h2 className="text-2xl font-bold text-gray-800 mb-2">রেজিস্ট্রেশন সম্পন্ন! 🎉</h2>
               <p className="text-gray-500 mb-2">আপনার অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে</p>
-              <p className="text-sm text-amber-600 bg-amber-50 px-4 py-2 rounded-xl">
-                📧 আপনার ইমেইলে একটি confirmation link পাঠানো হয়েছে। লগইন করতে ইমেইল confirm করুন।
+              <p className="text-sm text-emerald-700 bg-emerald-50 px-4 py-2 rounded-xl">
+                ✅ আপনার অ্যাকাউন্ট লগইন করা হয়েছে! ড্যাশবোর্ডে নেওয়া হচ্ছে...
               </p>
               <Link href="/auth/login" className="mt-4 inline-block px-6 py-3 btn-primary text-white rounded-xl font-bold">
                 লগইন পেজে যান

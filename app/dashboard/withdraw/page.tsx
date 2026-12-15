@@ -6,8 +6,7 @@ import {
   ArrowLeft, Wallet, CheckCircle, Clock, XCircle,
   ArrowDownToLine, Smartphone, Hash, AlertTriangle, RefreshCw
 } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
-import type { Profile } from '@/lib/supabase'
+import type { Profile } from '@/lib/types'
 
 type WithdrawRequest = {
   id: string
@@ -35,12 +34,11 @@ export default function WithdrawPage() {
 
   useEffect(() => {
     const init = async () => {
-      const { data: { session } } = await supabase.auth.getSession()
-      if (!session) { router.push('/auth/login'); return }
+      const res = await fetch('/api/auth/session')
+      const data = await res.json()
+      if (!data?.user) { router.push('/auth/login'); return }
 
-      const { data: profileData } = await supabase
-        .from('profiles').select('*').eq('id', session.user.id).single()
-      setProfile(profileData)
+      setProfile(data.user)
       setLoading(false)
       fetchRequests()
     }
@@ -49,13 +47,15 @@ export default function WithdrawPage() {
 
   const fetchRequests = async () => {
     setLoadingRequests(true)
-    const { data } = await supabase
-      .from('withdraw_requests')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(10)
-    setRequests(data || [])
-    setLoadingRequests(false)
+    try {
+      const res = await fetch('/api/withdraw')
+      if (res.ok) {
+        const data = await res.json()
+        setRequests(data.requests || [])
+      }
+    } finally {
+      setLoadingRequests(false)
+    }
   }
 
   const handleSubmit = async () => {
@@ -66,34 +66,27 @@ export default function WithdrawPage() {
     if (!/^01[3-9]\d{8}$/.test(accountNumber)) return alert('সঠিক মোবাইল নম্বর দিন')
 
     setSubmitting(true)
-    const { error } = await supabase.from('withdraw_requests').insert({
-      user_id: profile?.id,
-      amount: numAmount,
-      method,
-      account_number: accountNumber,
-      status: 'pending',
-    })
-
-    if (error) {
-      alert('উইথড্র রিকোয়েস্ট পাঠাতে সমস্যা হয়েছে: ' + error.message)
-    } else {
-      // Deduct balance temporarily and mark as pending
-      await supabase
-        .from('profiles')
-        .update({ balance: (profile?.balance || 0) - numAmount })
-        .eq('id', profile?.id)
-
-      await supabase.from('transactions').insert({
-        user_id: profile?.id,
-        type: 'deduct',
-        amount: numAmount,
-        method,
-        status: 'pending',
-        description: `Withdraw request via ${method} to ${accountNumber}`,
+    try {
+      const res = await fetch('/api/withdraw', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: numAmount,
+          method,
+          account_number: accountNumber,
+        }),
       })
+      const data = await res.json()
 
-      setStep('success')
-      fetchRequests()
+      if (!res.ok) {
+        alert('উইথড্র রিকোয়েস্ট পাঠাতে সমস্যা হয়েছে: ' + (data?.error || 'Unknown error'))
+      } else {
+        setProfile(prev => prev ? { ...prev, balance: data.balance ?? (prev.balance - numAmount) } : null)
+        setStep('success')
+        fetchRequests()
+      }
+    } catch {
+      alert('সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে')
     }
     setSubmitting(false)
   }

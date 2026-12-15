@@ -1,8 +1,11 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 
 export default function MobileAppInstall() {
+  const pathname = usePathname();
+  const isBalanceRoute = pathname?.startsWith('/dashboard/balance');
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [showIOSModal, setShowIOSModal] = useState(false);
   const [isStandaloneApp, setIsStandaloneApp] = useState(false);
@@ -10,7 +13,19 @@ export default function MobileAppInstall() {
 
   useEffect(() => {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      const isLocal =
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1';
+      if (isLocal) {
+        navigator.serviceWorker.getRegistrations().then((regs) => {
+          regs.forEach((reg) => reg.unregister());
+        });
+        if ('caches' in window) {
+          caches.keys().then((keys) => keys.forEach((k) => caches.delete(k)));
+        }
+      } else {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
     }
 
     const isStandalone =
@@ -82,7 +97,7 @@ export default function MobileAppInstall() {
         }
       `}</style>
 
-      {!isStandaloneApp && (
+      {!isStandaloneApp && !isBalanceRoute && (
         <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2">
           <button
             onClick={handleFastAndroidInstall}
