@@ -1,5 +1,15 @@
 # সহজ ডিজিটাল সেবা - Supabase + Vercel Version
 
+## Cloudflare Workers এ Deploy
+
+এই প্রজেক্টে Next.js frontend এবং API routes OpenNext দিয়ে Cloudflare Worker-এ চলে।
+
+1. Cloudflare Workers Builds-এ build command `npm run build:cloudflare` রাখুন এবং deploy command `npx wrangler deploy` রাখুন। শুধু `npm run build` দিলে Next.js build হবে, Cloudflare Worker output তৈরি হবে না।
+2. Worker-এর **Settings → Variables and Secrets**-এ runtime secret হিসেবে `DATABASE_URL` (Neon connection string) এবং `AUTH_SECRET` (দীর্ঘ, random secret) যোগ করুন। এগুলো repository-তে বা `wrangler.jsonc`-এ রাখবেন না।
+3. একই Worker-এ deployment করলে frontend ও `/api/*` backend route এক origin-এ serve হবে।
+
+লোকাল Worker preview: `npm run preview`। CLI থেকে deploy: `npm run deploy`। `npm run build` সাধারণ Next.js build-এর জন্য।
+
 ## ✅ এই version এ যা আছে
 - Real Supabase Authentication (ইমেইল + পাসওয়ার্ড)
 - Secure database (Row Level Security)
