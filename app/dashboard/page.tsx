@@ -11,6 +11,7 @@ import {
 import type { Profile } from '@/lib/types'
 import { categories, services as staticServices } from '@/lib/services'
 import type { LandFormField } from '@/lib/services'
+import { getDiscountedPrice, isServiceExcludedForBusiness } from '@/lib/account-plans'
 
 const WHATSAPP_LINK = "https://wa.me/message/IRJQGSC2B72EE1"
 
@@ -30,10 +31,13 @@ function DashboardContent() {
     role: 'citizen'
   } as any)
   const [isRegistered, setIsRegistered] = useState(false)
+  const [sessionSynced, setSessionSynced] = useState(false)
 
   const [authModalOpen, setAuthModalOpen] = useState(false)
   const [authTab, setAuthTab] = useState<'register' | 'login'>('register')
   const [authForm, setAuthForm] = useState({ name: '', phone: '', email: '', password: '' })
+  const [authNotice, setAuthNotice] = useState('')
+  const [pendingService, setPendingService] = useState<any | null>(null)
   const [showPassword, setShowPassword] = useState(false)
   const [authLoading, setAuthLoading] = useState(false)
 
@@ -85,16 +89,20 @@ function DashboardContent() {
           setProfile({ id: 'guest_user', full_name: 'প্রিয় নাগরিক', balance: 0, account_type: 'Free', role: 'citizen' } as any)
         }
       } catch {}
+      finally {
+        setSessionSynced(true)
+      }
     }
     syncSessionInBackground()
   }, [])
 
   useEffect(() => {
+    if (!sessionSynced) return
     const serviceIdParam = searchParams.get('service')
     if (!serviceIdParam) return
     const target = staticServices.find((s) => s.id === serviceIdParam)
-    if (target) openServiceForm(target)
-  }, [searchParams])
+    if (target) handleServiceClick(target)
+  }, [searchParams, sessionSynced])
 
   const triggerToast = (title: string, message: string, actionBtn?: string, actionType?: 'recharge' | 'auth') => {
     setToast({ title, message, show: true, actionBtn, actionType })
@@ -129,6 +137,28 @@ function DashboardContent() {
   }
 
   const handleServiceClick = (service: any) => {
+    if (!isRegistered) {
+      setPendingService(service)
+      setAuthNotice(`"${service.title}" সেবাটি নিতে প্রথমে অ্যাকাউন্ট রেজিস্ট্রেশন করুন। রেজিস্ট্রেশনের পর ডিপোজিট পেজে নিয়ে যাওয়া হবে।`)
+      setAuthTab('register')
+      setAuthModalOpen(true)
+      return
+    }
+
+    if (profile?.account_type === 'Business' && isServiceExcludedForBusiness(service)) {
+      alert(`⚠️ Business Account-এ "${service.title}" সেবাটি অন্তর্ভুক্ত নয়। সকল সেবা ৩% কমে পেতে Sub Admin Panel আপগ্রেড করুন।`)
+      router.push('/dashboard/balance/subadmin')
+      return
+    }
+
+    const effectivePrice = getDiscountedPrice(Number(service.price || 0), profile?.account_type)
+    const currentBalance = Number(profile?.balance || 0)
+    if (currentBalance < effectivePrice) {
+      alert(`⚠️ "${service.title}" সেবাটি নিতে ডিপোজিট করতে হবে (প্রয়োজন ৳${effectivePrice}, আপনার ব্যালেন্স ৳${currentBalance})। আপনাকে ডিপোজিট পেজে নেওয়া হচ্ছে।`)
+      router.push('/dashboard/balance')
+      return
+    }
+
     openServiceForm(service)
   }
 
@@ -182,7 +212,9 @@ function DashboardContent() {
         setIsRegistered(true)
         localStorage.setItem('bd_portal_user', JSON.stringify(data.user))
         setAuthModalOpen(false)
-        triggerToast(`অভিনন্দন, ${cleanName}!`, 'আপনার একাউন্ট সফলভাবে সক্রিয় হয়েছে!', 'রিচার্জ করুন', 'recharge')
+        setAuthNotice('')
+        setPendingService(null)
+        router.push('/dashboard/balance')
       } else {
         const res = await fetch('/api/auth/login', {
           method: 'POST',
@@ -198,7 +230,22 @@ function DashboardContent() {
         setIsRegistered(true)
         localStorage.setItem('bd_portal_user', JSON.stringify(data.user))
         setAuthModalOpen(false)
-        triggerToast('লগইন সফল!', `স্বাগতম, ${data.user.full_name}!`)
+        setAuthNotice('')
+
+        const needed = Number(pendingService?.price || 0)
+        if (Number(data.user.balance || 0) <= 0 || Number(data.user.balance || 0) < needed) {
+          setPendingService(null)
+          router.push('/dashboard/balance')
+          return
+        }
+
+        if (pendingService) {
+          const svc = pendingService
+          setPendingService(null)
+          openServiceForm(svc)
+        } else {
+          triggerToast('লগইন সফল!', `স্বাগতম, ${data.user.full_name}!`)
+        }
       }
     } catch {
       alert('সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে')
@@ -213,8 +260,9 @@ function DashboardContent() {
       setAuthModalOpen(true)
       return
     }
-    if ((profile?.balance || 0) < service.price) {
-      alert(`⚠️ পর্যাপ্ত ব্যালেন্স নেই! "${service.title}" সেবাটি নিতে ৳ ${service.price} প্রয়োজন।`)
+    const effectivePrice = getDiscountedPrice(Number(service.price || 0), profile?.account_type)
+    if ((profile?.balance || 0) < effectivePrice) {
+      alert(`⚠️ পর্যাপ্ত ব্যালেন্স নেই! "${service.title}" সেবাটি নিতে ৳ ${effectivePrice} প্রয়োজন।`)
       router.push('/dashboard/balance')
       return
     }
@@ -277,7 +325,8 @@ function DashboardContent() {
         setCorrectionDetails('')
         setUploadedFiles({})
         setProfile(prev => {
-          const updated = prev ? { ...prev, balance: data.balance ?? (prev.balance - service.price) } : null
+          const charged = data.charged ?? getDiscountedPrice(Number(service.price || 0), prev?.account_type)
+          const updated = prev ? { ...prev, balance: data.balance ?? (prev.balance - charged) } : null
           if (updated) localStorage.setItem('bd_portal_user', JSON.stringify(updated))
           return updated
         })
@@ -551,7 +600,11 @@ function DashboardContent() {
 
           {/* Polished Services Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-            {filteredServices.map((service, index) => (
+            {filteredServices.map((service, index) => {
+              const effectivePrice = getDiscountedPrice(service.price, profile?.account_type)
+              const hasDiscount = profile?.account_type === 'Sub Admin' && effectivePrice < service.price
+              const businessLocked = profile?.account_type === 'Business' && isServiceExcludedForBusiness(service)
+              return (
               <div
                 key={`${service.id}-${index}`}
                 onClick={() => handleServiceClick(service)}
@@ -569,16 +622,22 @@ function DashboardContent() {
                   {service.title}
                 </p>
                 <div className="mt-auto w-full pt-2.5 border-t border-purple-50 flex items-center justify-between gap-1">
-                  <span className="bg-purple-50 text-purple-700 px-2.5 py-1 rounded-full text-[11px] font-black font-mono border border-purple-100">
-                    ৳ {service.price}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-700 group-hover:text-purple-700">
+                  <div className="flex items-center gap-1">
+                    <span className="bg-purple-50 text-purple-700 px-2.5 py-1 rounded-full text-[11px] font-black font-mono border border-purple-100">
+                      ৳ {effectivePrice}
+                    </span>
+                    {hasDiscount && (
+                      <span className="text-[10px] text-slate-400 line-through font-mono">৳{service.price}</span>
+                    )}
+                  </div>
+                  <span className={`inline-flex items-center gap-1 text-[10px] font-black ${businessLocked ? 'text-rose-600' : 'text-emerald-700 group-hover:text-purple-700'}`}>
                     <ShoppingBag size={11} />
-                    <span>অর্ডার</span>
+                    <span>{businessLocked ? 'Sub Admin' : 'অর্ডার'}</span>
                   </span>
                 </div>
               </div>
-            ))}
+              )
+            })}
           </div>
         </main>
       </div>
@@ -591,6 +650,11 @@ function DashboardContent() {
             <div className="text-center mb-4">
               <div className="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-purple-600 to-indigo-700 flex items-center justify-center text-white font-black text-xl mb-2">ন</div>
               <h3 className="text-lg font-black text-slate-900">নাগরিক সেবা একাউন্ট</h3>
+              {authNotice && (
+                <p className="mt-2 text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                  🔒 {authNotice}
+                </p>
+              )}
             </div>
 
             <div className="p-1 rounded-xl bg-slate-100 flex gap-1 mb-4">
@@ -653,7 +717,10 @@ function DashboardContent() {
                 </div>
                 <div>
                   <h3 className="text-base sm:text-lg font-black text-slate-900">{activeService.title}</h3>
-                  <p className="text-[#7c3aed] font-black text-xs sm:text-sm font-mono">চার্জ: ৳ {activeService.price}</p>
+                  <p className="text-[#7c3aed] font-black text-xs sm:text-sm font-mono">
+                    চার্জ: ৳ {getDiscountedPrice(activeService.price, profile?.account_type)}
+                    {profile?.account_type === 'Sub Admin' && ' (৩% ছাড়!)'}
+                  </p>
                 </div>
               </div>
               <button onClick={() => setActiveService(null)} className="p-2 text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-100 cursor-pointer"><X size={18} /></button>

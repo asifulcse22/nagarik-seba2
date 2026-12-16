@@ -1,12 +1,14 @@
 'use client'
-import { useState } from 'react'
+import { useState, Suspense } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { Eye, EyeOff, UserPlus, Phone, Mail, User, Lock, CreditCard, CheckCircle } from 'lucide-react'
 // Neon Auth API client
 
-export default function RegisterPage() {
+function RegisterContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const redirectTarget = searchParams.get('redirect') || '/dashboard/balance'
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -63,7 +65,7 @@ export default function RegisterPage() {
 
       setLoading(false)
       setSuccess(true)
-      setTimeout(() => router.push('/dashboard'), 1500)
+      setTimeout(() => router.push(redirectTarget), 1200)
     } catch {
       setError('সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে')
       setLoading(false)
@@ -120,7 +122,7 @@ export default function RegisterPage() {
               <h2 className="text-2xl font-bold text-gray-800 mb-2">রেজিস্ট্রেশন সম্পন্ন! 🎉</h2>
               <p className="text-gray-500 mb-2">আপনার অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে</p>
               <p className="text-sm text-emerald-700 bg-emerald-50 px-4 py-2 rounded-xl">
-                ✅ আপনার অ্যাকাউন্ট লগইন করা হয়েছে! ড্যাশবোর্ডে নেওয়া হচ্ছে...
+                ✅ আপনার অ্যাকাউন্ট তৈরি হয়েছে! ডিপোজিট পেজে নেওয়া হচ্ছে...
               </p>
               <Link href="/auth/login" className="mt-4 inline-block px-6 py-3 btn-primary text-white rounded-xl font-bold">
                 লগইন পেজে যান
@@ -218,5 +220,19 @@ export default function RegisterPage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center">
+          <div className="w-12 h-12 border-4 border-[#7c3aed] border-t-transparent rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <RegisterContent />
+    </Suspense>
   )
 }

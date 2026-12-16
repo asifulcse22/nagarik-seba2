@@ -2,6 +2,10 @@ import { services as allServices, type Service } from './services'
 
 export type AccountPlanId = 'personal' | 'business' | 'subadmin'
 
+export type DiscountedService = Service & {
+  originalPrice?: number
+}
+
 export interface AccountPlan {
   id: AccountPlanId
   dbAccountType: 'Personal' | 'Business' | 'Sub Admin'
@@ -21,7 +25,21 @@ export interface AccountPlan {
     glow: string
   }
   serviceCategories: string[]
+  includedServiceIds?: string[]
+  excludedServiceIds?: string[]
+  discountPercent?: number
 }
+
+export const BUSINESS_EXCLUDED_SERVICE_IDS = [
+  'nid-full-name-correction',
+  'nid-partial-name-correction',
+  'nid-age-correction-per-year',
+  'nid-address-transfer',
+  'birth-correction',
+  'police-clearance',
+]
+
+export const BUSINESS_EXCLUDED_CATEGORIES = ['land', 'ylock', 'suborno']
 
 export const ACCOUNT_PLANS: AccountPlan[] = [
   {
@@ -41,6 +59,7 @@ export const ACCOUNT_PLANS: AccountPlan[] = [
       glow: 'shadow-[0_0_40px_rgba(16,185,129,0.22)]',
     },
     serviceCategories: ['nid', 'birth', 'tax', 'education', 'other'],
+    includedServiceIds: ['passport-apply'],
   },
   {
     id: 'business',
@@ -60,7 +79,8 @@ export const ACCOUNT_PLANS: AccountPlan[] = [
       buttonBg: 'from-emerald-600 via-green-500 to-amber-500 hover:from-emerald-500 hover:to-amber-400 shadow-amber-900/50',
       glow: 'shadow-[0_0_40px_rgba(245,158,11,0.22)]',
     },
-    serviceCategories: ['nid', 'birth', 'tax', 'suborno', 'mobile', 'location', 'cert', 'land', 'education', 'trade', 'other'],
+    serviceCategories: ['nid', 'birth', 'tax', 'mobile', 'location', 'cert', 'education', 'trade', 'other'],
+    excludedServiceIds: BUSINESS_EXCLUDED_SERVICE_IDS,
   },
   {
     id: 'subadmin',
@@ -81,11 +101,42 @@ export const ACCOUNT_PLANS: AccountPlan[] = [
       glow: 'shadow-[0_0_40px_rgba(168,85,247,0.28)]',
     },
     serviceCategories: ['nid', 'birth', 'suborno', 'tax', 'mobile', 'location', 'cert', 'land', 'education', 'trade', 'ylock', 'other'],
+    discountPercent: 3,
   },
 ]
 
-export function getServicesForPlan(plan: AccountPlan): Service[] {
-  return allServices.filter((s) => plan.serviceCategories.includes(s.category))
+export function getDiscountedPrice(basePrice: number, accountType?: string | null): number {
+  if (accountType === 'Sub Admin') {
+    return Math.round(basePrice * 0.97)
+  }
+  return basePrice
+}
+
+export function isServiceExcludedForBusiness(service: Pick<Service, 'id' | 'category'>): boolean {
+  return (
+    BUSINESS_EXCLUDED_CATEGORIES.includes(service.category) ||
+    BUSINESS_EXCLUDED_SERVICE_IDS.includes(service.id)
+  )
+}
+
+export function getServicesForPlan(plan: AccountPlan): DiscountedService[] {
+  const filtered = allServices.filter((s) => {
+    const inCategory = plan.serviceCategories.includes(s.category)
+    const explicitlyIncluded = plan.includedServiceIds?.includes(s.id) ?? false
+    const explicitlyExcluded = plan.excludedServiceIds?.includes(s.id) ?? false
+    return (inCategory || explicitlyIncluded) && !explicitlyExcluded
+  })
+
+  if (plan.discountPercent && plan.discountPercent > 0) {
+    const factor = 1 - plan.discountPercent / 100
+    return filtered.map((s) => ({
+      ...s,
+      originalPrice: s.price,
+      price: Math.round(s.price * factor),
+    }))
+  }
+
+  return filtered
 }
 
 export function getPlanById(id?: string | null): AccountPlan {

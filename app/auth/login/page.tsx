@@ -57,8 +57,15 @@ function LoginForm() {
         localStorage.setItem('bd_portal_user', JSON.stringify(data.user))
       }
 
-      // লগইন সফল → ড্যাশবোর্ডে যান
-      router.push('/dashboard')
+      // লগইন সফল → redirect অথবা ব্যালেন্স না থাকলে ডিপোজিট পেজে যান
+      const redirectTarget = searchParams.get('redirect')
+      if (redirectTarget) {
+        router.push(redirectTarget)
+      } else if (Number(data?.user?.balance || 0) <= 0) {
+        router.push('/dashboard/balance')
+      } else {
+        router.push('/dashboard')
+      }
     } catch {
       setError('সার্ভারের সাথে সংযোগ করতে সমস্যা হয়েছে')
       setLoading(false)

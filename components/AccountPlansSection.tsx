@@ -14,6 +14,9 @@ import {
   ArrowRight,
   Clock,
   ShoppingBag,
+  CheckCircle2,
+  XCircle,
+  Star,
 } from 'lucide-react'
 import {
   ACCOUNT_PLANS,
@@ -171,8 +174,8 @@ export default function AccountPlansSection({
         </p>
       </div>
 
-      {/* 3 Lantern + Arched Cards (Exact Image 3 layout, WITHOUT middle bullet text!) */}
-      <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-5 pt-2 items-end">
+      {/* 3 Lantern + Arched Cards (With exact user-requested highlights per tier) */}
+      <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-5 pt-2 items-stretch">
         {ACCOUNT_PLANS.map((plan) => {
           const isSelected = selectedPlanId === plan.id
           const theme = cardThemeClasses[plan.lanternTheme]
@@ -192,7 +195,7 @@ export default function AccountPlansSection({
 
               {/* Arched Card Panel */}
               <div
-                className={`w-full relative flex flex-col items-center text-center rounded-t-[2.2rem] rounded-b-3xl bg-gradient-to-b ${theme.panel} border-2 ${theme.archTop} pt-9 pb-5 px-4 transition-all duration-300 hover:-translate-y-1 ${
+                className={`w-full flex-1 relative flex flex-col items-center text-center rounded-t-[2.2rem] rounded-b-3xl bg-gradient-to-b ${theme.panel} border-2 ${theme.archTop} pt-9 pb-5 px-4 transition-all duration-300 hover:-translate-y-1 ${
                   isSelected ? 'ring-2 ring-amber-300' : ''
                 }`}
               >
@@ -214,11 +217,96 @@ export default function AccountPlansSection({
                   {plan.name}
                 </h3>
 
-                <p className="mt-1 mb-5 text-amber-200 font-black text-base sm:text-lg font-mono">
+                <p className="mt-1 mb-4 text-amber-200 font-black text-base sm:text-lg font-mono">
                   (৳ {plan.priceBn})
                 </p>
 
-                {/* Clicking বিস্তারিত দেখুন opens /dashboard/balance (Image 3) */}
+                {/* Tier-Specific Details */}
+                {plan.id === 'personal' && (
+                  <div className="w-full flex-1 flex flex-col justify-between mb-4 text-left bg-black/25 border border-sky-300/25 rounded-2xl p-3.5 space-y-2.5">
+                    <div>
+                      <p className="text-[11px] font-black text-sky-200 mb-2">
+                        পার্সোনাল একাউন্ট সুবিধা:
+                      </p>
+                      <div className="space-y-1.5">
+                        {[
+                          'NID check',
+                          'জন্ম নিবন্ধন চেক',
+                          'পাসপোর্ট চেক',
+                          'সার্ভার কপি ও সাইন কপি',
+                          'TIN ও শিক্ষা সনদ সেবা',
+                        ].map((item) => (
+                          <div key={item} className="flex items-start gap-1.5 text-[11px] font-bold text-sky-100 leading-snug">
+                            <CheckCircle2 size={13} className="text-sky-300 shrink-0 mt-0.5" />
+                            <span>{item}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-white/10 text-[10px] font-black text-amber-200 text-center">
+                      ⚡ ব্যক্তিগত কাজের জন্য সেরা
+                    </div>
+                  </div>
+                )}
+
+                {plan.id === 'business' && (
+                  <div className="w-full flex-1 flex flex-col justify-between mb-4 text-left bg-black/25 border border-rose-300/30 rounded-2xl p-3.5 space-y-2.5">
+                    <div>
+                      <p className="text-[11px] font-black text-amber-200 mb-2 leading-snug">
+                        বিজনেস একাউন্ট করলে এই সুবিধা গুলো পাবেন না:
+                      </p>
+                      <div className="space-y-1.5">
+                        {[
+                          'আইডি কার্ড অথবা জন্ম নিবন্ধন সংশোধন',
+                          'ভূমি সেবা',
+                          'পুলিশ ক্লিয়ারেন্স',
+                          'আইডি কার্ড Y Lock',
+                          'সুবর্ণ কার্ড সুবিধা',
+                        ].map((item) => (
+                          <div key={item} className="flex items-start gap-1.5 text-[11px] font-bold text-rose-200 leading-snug">
+                            <XCircle size={13} className="text-rose-400 shrink-0 mt-0.5" />
+                            <span>{item}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-white/10 text-[10px] font-black text-emerald-200 text-center">
+                      💼 দোকান ও উদ্যোক্তাদের জন্য
+                    </div>
+                  </div>
+                )}
+
+                {plan.id === 'subadmin' && (
+                  <div className="w-full flex-1 flex flex-col justify-between mb-4 text-left bg-black/25 border border-amber-300/35 rounded-2xl p-3.5 space-y-2.5">
+                    <div>
+                      <p className="text-[11px] font-black text-amber-200 mb-2">
+                        সাব এডমিন একাউন্ট সুবিধা:
+                      </p>
+                      <div className="space-y-1.5">
+                        <div className="flex items-start gap-1.5 text-[11px] font-black text-emerald-200 leading-snug">
+                          <Star size={13} className="text-amber-300 fill-amber-300 shrink-0 mt-0.5" />
+                          <span>সকল সার্ভিস নিতে পারবেন এবং ৩% কমে</span>
+                        </div>
+                        {[
+                          'আইডি ও জন্ম নিবন্ধন সংশোধন',
+                          'সকল ভূমি সেবা ও খতিয়ান',
+                          'পুলিশ ক্লিয়ারেন্স ও Y-Lock',
+                          'সুবর্ণ কার্ড ও প্রায়োরিটি সাপোর্ট',
+                        ].map((item) => (
+                          <div key={item} className="flex items-start gap-1.5 text-[11px] font-bold text-purple-100 leading-snug">
+                            <CheckCircle2 size={13} className="text-amber-300 shrink-0 mt-0.5" />
+                            <span>{item}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-white/10 text-[10px] font-black text-amber-300 text-center">
+                      👑 ফুল প্যানেল + ৩% স্থায়ী ছাড়
+                    </div>
+                  </div>
+                )}
+
+                {/* Clicking বিস্তারিত দেখুন opens /dashboard/balance */}
                 <button
                   type="button"
                   onClick={() => handleChooseRecharge(plan.id)}

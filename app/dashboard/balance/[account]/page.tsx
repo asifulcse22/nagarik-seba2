@@ -88,7 +88,7 @@ export default function AccountPanelPage() {
   const handleAddBalance = async () => {
     if (isGuest) {
       alert('🔒 ব্যালেন্স রিচার্জ করতে অনুগ্রহ করে প্রথমে একাউন্ট রেজিস্ট্রেশন অথবা লগইন করুন।')
-      router.push('/auth/register')
+      router.push(`/auth/register?redirect=${encodeURIComponent(`/dashboard/balance/${planId}`)}`)
       return
     }
 
@@ -135,10 +135,9 @@ export default function AccountPanelPage() {
   }
 
   const availableCategories = useMemo(() => {
-    return allCategories.filter(
-      (cat) => cat.id === 'all' || plan.serviceCategories.includes(cat.id)
-    )
-  }, [plan.serviceCategories])
+    const usedCats = new Set(includedServices.map((s) => s.category))
+    return allCategories.filter((cat) => cat.id === 'all' || usedCats.has(cat.id))
+  }, [includedServices])
 
   const filteredServices = useMemo(() => {
     return includedServices.filter((srv) => {
@@ -437,7 +436,10 @@ export default function AccountPanelPage() {
                   <div>
                     <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300">
                       <Crown size={13} />
-                      <span>{plan.bnTitle} — মোট {includedServices.length}টি সেবা</span>
+                      <span>
+                        {plan.bnTitle} — মোট {includedServices.length}টি সেবা
+                        {plan.id === 'subadmin' ? ' (সকল সেবা ৩% কমে)' : ''}
+                      </span>
                     </div>
                     <h2 className="text-base sm:text-lg font-black text-white">
                       যেকোনো সেবার কার্ডে ক্লিক করে অর্ডার করুন
@@ -513,9 +515,16 @@ export default function AccountPanelPage() {
                         </h3>
 
                         <div className="mt-2 w-full flex items-center justify-between gap-1 pt-2 border-t border-white/10">
-                          <span className="text-[11px] font-black text-amber-300 font-mono">
-                            ৳{srv.price}
-                          </span>
+                          <div className="flex items-center gap-1">
+                            <span className="text-[11px] font-black text-amber-300 font-mono">
+                              ৳{srv.price}
+                            </span>
+                            {srv.originalPrice && srv.originalPrice > srv.price && (
+                              <span className="text-[9px] text-slate-400 line-through font-mono">
+                                ৳{srv.originalPrice}
+                              </span>
+                            )}
+                          </div>
                           <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-emerald-300 group-hover:text-amber-200">
                             <ShoppingBag size={10} />
                             <span>কিনুন</span>
