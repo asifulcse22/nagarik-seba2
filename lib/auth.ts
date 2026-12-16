@@ -159,12 +159,14 @@ export async function getSessionFromCookies(): Promise<SessionPayload | null> {
   return verifySessionToken(token)
 }
 
+// 🌟 ক্লাউডফ্লায়ার প্রডাকশনে কুকি যাতে সঠিকভাবে কাজ করে তার জন্য অপ্টিমাইজড অপশন
 export function getSessionCookieOptions() {
+  const isProduction = process.env.NODE_ENV === 'production'
   return {
     httpOnly: true,
     sameSite: 'lax' as const,
     path: '/',
     maxAge: SESSION_MAX_AGE_SECONDS,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isProduction, // প্রডাকশনে HTTPS নিশ্চিত করবে
   }
 }
