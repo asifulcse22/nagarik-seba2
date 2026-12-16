@@ -174,13 +174,18 @@ export default function AccountPlansSection({
         </p>
       </div>
 
-      {/* 3 Lantern + Arched Cards (With exact user-requested highlights per tier) */}
-      <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-5 pt-2 items-stretch">
+      {/* Mobile Row-Wise Swipe Hint */}
+      <p className="md:hidden text-center text-[11px] font-bold text-purple-700 mb-2">
+        ← ডানে-বামে স্ক্রল করে ৩টি অ্যাকাউন্ট দেখুন →
+      </p>
+
+      {/* 3 Lantern + Arched Cards (Row-wise horizontal on mobile, 3-col grid on desktop) */}
+      <div className="relative z-10 flex flex-row overflow-x-auto snap-x snap-mandatory gap-3.5 pt-2 pb-3 px-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:pb-0 md:px-0 items-stretch">
         {ACCOUNT_PLANS.map((plan) => {
           const isSelected = selectedPlanId === plan.id
           const theme = cardThemeClasses[plan.lanternTheme]
           return (
-            <div key={plan.id} className="relative flex flex-col items-center">
+            <div key={plan.id} className="relative flex flex-col items-center shrink-0 w-[240px] sm:w-[260px] md:w-auto snap-center">
               {/* Floating Flame Badge on Business Lantern */}
               {plan.id === 'business' && (
                 <div className="absolute top-5 right-6 sm:right-8 z-20 px-2.5 py-1 rounded-full bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 text-white text-[10px] font-black shadow-lg border border-yellow-200/70 rotate-6">
