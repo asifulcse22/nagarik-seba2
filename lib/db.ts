@@ -2,13 +2,34 @@ import { neon } from '@neondatabase/serverless'
 
 let schemaPromise: Promise<void> | null = null
 
+// 🌟 ক্লাউডফ্লায়ার ও গ্লোবাল এনভায়রনমেন্ট থেকে URL রিড করার সিকিউরড ফাংশন
+function getDatabaseUrl(): string {
+  try {
+    // @ts-ignore
+    if (typeof process !== 'undefined' && process.env && process.env.DATABASE_URL) {
+      // @ts-ignore
+      return process.env.DATABASE_URL.trim()
+    }
+  } catch (e) {}
+
+  try {
+    // @ts-ignore
+    if (typeof globalThis !== 'undefined' && globalThis.DATABASE_URL) {
+      // @ts-ignore
+      return globalThis.DATABASE_URL.trim()
+    }
+  } catch (e) {}
+
+  return ''
+}
+
 export function hasDatabaseUrl(): boolean {
-  const url = process.env.DATABASE_URL?.trim()
+  const url = getDatabaseUrl()
   return Boolean(url && (url.startsWith('postgres://') || url.startsWith('postgresql://')))
 }
 
 export function getSql() {
-  const url = process.env.DATABASE_URL?.trim()
+  const url = getDatabaseUrl()
   if (!url) {
     throw new Error('DATABASE_URL is not configured')
   }
