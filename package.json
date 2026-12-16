@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "preview": "npm run build:cloudflare && opennextjs-cloudflare preview",
-    "deploy": "npm run build:cloudflare && opennextjs-cloudflare deploy"
+    "deploy": "npm run build:cloudflare && opennextjs-cloudflare deploy -- --keep-vars"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

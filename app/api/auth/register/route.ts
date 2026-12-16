@@ -11,7 +11,7 @@ export async function POST(req: Request) {
   try {
     if (!hasDatabaseUrl()) {
       return NextResponse.json(
-        { error: 'Neon ডাটাবেজ এখনো কানেক্ট করা হয়নি (.env.local এ DATABASE_URL দিন)' },
+        { error: 'Database is not configured. Cloudflare Worker → Settings → Variables and Secrets-এ production DATABASE_URL secret যোগ করুন; local development-এ .env.local ব্যবহার করুন।' },
         { status: 503 }
       )
     }

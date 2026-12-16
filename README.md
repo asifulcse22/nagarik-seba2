@@ -4,8 +4,8 @@
 
 এই প্রজেক্টে Next.js frontend এবং API routes OpenNext দিয়ে Cloudflare Worker-এ চলে।
 
-1. Cloudflare Workers Builds-এ build command `npx opennextjs-cloudflare build` রাখুন এবং deploy command `npx wrangler deploy` রাখুন। CLI-কে সরাসরি চালালে ভুল/পুরোনো package script lookup-এর কারণে build আটকে যাওয়ার ঝুঁকি থাকে না। শুধু `npm run build` দিলে Next.js build হবে, Cloudflare Worker output তৈরি হবে না।
-2. Worker-এর **Settings → Variables and Secrets**-এ runtime secret হিসেবে `DATABASE_URL` (Neon connection string) এবং `AUTH_SECRET` (দীর্ঘ, random secret) যোগ করুন। এগুলো repository-তে বা `wrangler.jsonc`-এ রাখবেন না।
+1. Cloudflare Workers Builds-এ build command `npx opennextjs-cloudflare build` রাখুন এবং deploy command `npx wrangler deploy --keep-vars` রাখুন। CLI-কে সরাসরি চালালে ভুল/পুরোনো package script lookup-এর কারণে build আটকে যাওয়ার ঝুঁকি থাকে না। শুধু `npm run build` দিলে Next.js build হবে, Cloudflare Worker output তৈরি হবে না।
+2. Worker-এর **Settings → Variables and Secrets → Production**-এ runtime secret হিসেবে `DATABASE_URL` (Neon connection string) এবং `AUTH_SECRET` (দীর্ঘ, random secret) যোগ করুন। শুধু `.env.local` বা Workers Builds-এর build variables-এ রাখলে deployed Worker runtime-এ পাবে না। `--keep-vars` deploy-এ dashboard secrets মুছে যাওয়া ঠেকায়। এগুলো repository-তে বা `wrangler.jsonc`-এ রাখবেন না।
 3. একই Worker-এ deployment করলে frontend ও `/api/*` backend route এক origin-এ serve হবে।
 
 লোকাল Worker preview: `npm run preview`। CLI থেকে deploy: `npm run deploy`। `npm run build` সাধারণ Next.js build-এর জন্য।
