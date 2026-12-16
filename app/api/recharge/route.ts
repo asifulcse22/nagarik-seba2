@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { getRuntimeBinding } from '@/lib/runtime-env'
 import { ensureSchema, getSql, hasDatabaseUrl } from '@/lib/db'
 import { getSessionFromCookies } from '@/lib/auth'
 
@@ -19,7 +20,7 @@ export async function POST(req: Request) {
   try {
     if (!hasDatabaseUrl()) {
       return NextResponse.json(
-        { success: false, message: 'Database is not configured. Cloudflare Worker → Settings → Variables and Secrets-এ production DATABASE_URL secret যোগ করুন; local development-এ .env.local ব্যবহার করুন।' },
+        { success: false, message: `Database is not configured (DATABASE_URL missing in Worker runtime). Cloudflare Worker → Settings → Variables and Secrets-এ production secret যোগ করে নতুন deployment করুন. Runtime check: ${Boolean(getRuntimeBinding('DATABASE_URL'))}` },
         { status: 503 }
       )
     }

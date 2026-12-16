@@ -1,12 +1,13 @@
 import { cookies } from 'next/headers'
+import { getRuntimeBinding } from '@/lib/runtime-env'
 
 export const SESSION_COOKIE_NAME = 'nagarik_session'
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30 // 30 days
 
 function getAuthSecret(): string {
   return (
-    process.env.AUTH_SECRET ||
-    process.env.DATABASE_URL ||
+    getRuntimeBinding('AUTH_SECRET') ||
+    getRuntimeBinding('DATABASE_URL') ||
     'nagarik-sheba-fallback-secret-change-me'
   )
 }
