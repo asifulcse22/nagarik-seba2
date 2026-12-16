@@ -152,7 +152,7 @@ export default function HomePage() {
       </section>
 
       {/* ── ACCOUNT PLANS (Image 3 style — without outer blue background gap) ── */}
-      <section className="relative z-20 max-w-5xl mx-auto px-4 pt-8 pb-4">
+      <section className="relative z-20 max-w-5xl mx-auto px-2 sm:px-4 pt-8 pb-4">
         <AccountPlansSection />
       </section>
 

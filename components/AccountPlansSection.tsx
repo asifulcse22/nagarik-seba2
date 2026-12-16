@@ -174,66 +174,61 @@ export default function AccountPlansSection({
         </p>
       </div>
 
-      {/* Mobile Row-Wise Swipe Hint */}
-      <p className="md:hidden text-center text-[11px] font-bold text-purple-700 mb-2">
-        ← ডানে-বামে স্ক্রল করে ৩টি অ্যাকাউন্ট দেখুন →
-      </p>
-
-      {/* 3 Lantern + Arched Cards (Row-wise horizontal on mobile, 3-col grid on desktop) */}
-      <div className="relative z-10 flex flex-row overflow-x-auto snap-x snap-mandatory gap-3.5 pt-2 pb-3 px-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-3 md:gap-5 md:overflow-visible md:pb-0 md:px-0 items-stretch">
+      {/* 3 Lantern + Arched Cards (3-column side-by-side on mobile & desktop, NO horizontal scroll!) */}
+      <div className="relative z-10 grid grid-cols-3 gap-1.5 sm:gap-3 md:gap-5 pt-2 items-stretch">
         {ACCOUNT_PLANS.map((plan) => {
           const isSelected = selectedPlanId === plan.id
           const theme = cardThemeClasses[plan.lanternTheme]
           return (
-            <div key={plan.id} className="relative flex flex-col items-center shrink-0 w-[240px] sm:w-[260px] md:w-auto snap-center">
+            <div key={plan.id} className="relative flex flex-col items-center min-w-0">
               {/* Floating Flame Badge on Business Lantern */}
               {plan.id === 'business' && (
-                <div className="absolute top-5 right-6 sm:right-8 z-20 px-2.5 py-1 rounded-full bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 text-white text-[10px] font-black shadow-lg border border-yellow-200/70 rotate-6">
+                <div className="absolute top-3 sm:top-4 right-0 sm:right-4 z-20 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 text-white text-[7px] sm:text-[9px] md:text-[10px] font-black shadow-lg border border-yellow-200/70 rotate-6 whitespace-nowrap">
                   🔥 সবচেয়ে জনপ্রিয়
                 </div>
               )}
 
               {/* Lantern Hanging Above Card */}
-              <div className="-mb-6 z-10">
+              <div className="-mb-7 sm:-mb-6 z-10 scale-[0.65] sm:scale-85 md:scale-100 origin-bottom">
                 <OrnateLantern theme={plan.lanternTheme} />
               </div>
 
               {/* Arched Card Panel */}
               <div
-                className={`w-full flex-1 relative flex flex-col items-center text-center rounded-t-[2.2rem] rounded-b-3xl bg-gradient-to-b ${theme.panel} border-2 ${theme.archTop} pt-9 pb-5 px-4 transition-all duration-300 hover:-translate-y-1 ${
+                className={`w-full flex-1 relative flex flex-col items-center text-center rounded-t-[1.35rem] rounded-b-2xl md:rounded-t-[2.2rem] md:rounded-b-3xl bg-gradient-to-b ${theme.panel} border md:border-2 ${theme.archTop} pt-5 sm:pt-7 md:pt-9 pb-2.5 sm:pb-4 md:pb-5 px-1.5 sm:px-3 md:px-4 transition-all duration-300 hover:-translate-y-1 ${
                   isSelected ? 'ring-2 ring-amber-300' : ''
                 }`}
               >
                 {/* Ribbon Badge for Business & Sub Admin */}
                 {plan.badge && (
                   <div
-                    className={`mb-2.5 inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-gradient-to-r ${plan.badgeColor} text-white text-[10px] font-black shadow border border-white/30 whitespace-nowrap`}
+                    className={`mb-1.5 md:mb-2.5 inline-flex items-center gap-0.5 sm:gap-1 px-1.5 sm:px-3 py-0.5 rounded-full bg-gradient-to-r ${plan.badgeColor} text-white text-[7.5px] sm:text-[9px] md:text-[10px] font-black shadow border border-white/30 whitespace-nowrap`}
                   >
                     {plan.id === 'business' ? (
-                      <Flame size={11} className="text-yellow-200 shrink-0" />
+                      <Flame size={9} className="text-yellow-200 shrink-0 hidden sm:inline" />
                     ) : (
-                      <Crown size={11} className="text-yellow-200 shrink-0" />
+                      <Crown size={9} className="text-yellow-200 shrink-0 hidden sm:inline" />
                     )}
                     <span>{plan.badge}</span>
                   </div>
                 )}
 
-                <h3 className="text-base sm:text-lg font-black text-white leading-snug">
+                <h3 className="text-[11px] sm:text-sm md:text-lg font-black text-white leading-tight">
                   {plan.name}
                 </h3>
 
-                <p className="mt-1 mb-4 text-amber-200 font-black text-base sm:text-lg font-mono">
+                <p className="mt-0.5 mb-2 md:mt-1 md:mb-4 text-amber-200 font-black text-[11px] sm:text-sm md:text-lg font-mono">
                   (৳ {plan.priceBn})
                 </p>
 
                 {/* Tier-Specific Details */}
                 {plan.id === 'personal' && (
-                  <div className="w-full flex-1 flex flex-col justify-between mb-4 text-left bg-black/25 border border-sky-300/25 rounded-2xl p-3.5 space-y-2.5">
+                  <div className="w-full flex-1 flex flex-col justify-between mb-2 md:mb-4 text-left bg-black/25 border border-sky-300/25 rounded-xl md:rounded-2xl p-1.5 sm:p-2.5 md:p-3.5 space-y-1.5 md:space-y-2.5">
                     <div>
-                      <p className="text-[11px] font-black text-sky-200 mb-2">
+                      <p className="text-[8.5px] sm:text-[10px] md:text-[11px] font-black text-sky-200 mb-1 md:mb-2 leading-tight">
                         পার্সোনাল একাউন্ট সুবিধা:
                       </p>
-                      <div className="space-y-1.5">
+                      <div className="space-y-1 md:space-y-1.5">
                         {[
                           'NID check',
                           'জন্ম নিবন্ধন চেক',
@@ -241,26 +236,26 @@ export default function AccountPlansSection({
                           'সার্ভার কপি ও সাইন কপি',
                           'TIN ও শিক্ষা সনদ সেবা',
                         ].map((item) => (
-                          <div key={item} className="flex items-start gap-1.5 text-[11px] font-bold text-sky-100 leading-snug">
-                            <CheckCircle2 size={13} className="text-sky-300 shrink-0 mt-0.5" />
+                          <div key={item} className="flex items-start gap-1 text-[8px] sm:text-[10px] md:text-[11px] font-bold text-sky-100 leading-tight">
+                            <CheckCircle2 size={10} className="text-sky-300 shrink-0 mt-0.5 md:w-[13px] md:h-[13px]" />
                             <span>{item}</span>
                           </div>
                         ))}
                       </div>
                     </div>
-                    <div className="pt-2 border-t border-white/10 text-[10px] font-black text-amber-200 text-center">
+                    <div className="pt-1 md:pt-2 border-t border-white/10 text-[7.5px] sm:text-[9px] md:text-[10px] font-black text-amber-200 text-center leading-tight">
                       ⚡ ব্যক্তিগত কাজের জন্য সেরা
                     </div>
                   </div>
                 )}
 
                 {plan.id === 'business' && (
-                  <div className="w-full flex-1 flex flex-col justify-between mb-4 text-left bg-black/25 border border-rose-300/30 rounded-2xl p-3.5 space-y-2.5">
+                  <div className="w-full flex-1 flex flex-col justify-between mb-2 md:mb-4 text-left bg-black/25 border border-rose-300/30 rounded-xl md:rounded-2xl p-1.5 sm:p-2.5 md:p-3.5 space-y-1.5 md:space-y-2.5">
                     <div>
-                      <p className="text-[11px] font-black text-amber-200 mb-2 leading-snug">
+                      <p className="text-[8.5px] sm:text-[10px] md:text-[11px] font-black text-amber-200 mb-1 md:mb-2 leading-tight">
                         বিজনেস একাউন্ট করলে এই সুবিধা গুলো পাবেন না:
                       </p>
-                      <div className="space-y-1.5">
+                      <div className="space-y-1 md:space-y-1.5">
                         {[
                           'আইডি কার্ড অথবা জন্ম নিবন্ধন সংশোধন',
                           'ভূমি সেবা',
@@ -268,28 +263,28 @@ export default function AccountPlansSection({
                           'আইডি কার্ড Y Lock',
                           'সুবর্ণ কার্ড সুবিধা',
                         ].map((item) => (
-                          <div key={item} className="flex items-start gap-1.5 text-[11px] font-bold text-rose-200 leading-snug">
-                            <XCircle size={13} className="text-rose-400 shrink-0 mt-0.5" />
+                          <div key={item} className="flex items-start gap-1 text-[8px] sm:text-[10px] md:text-[11px] font-bold text-rose-200 leading-tight">
+                            <XCircle size={10} className="text-rose-400 shrink-0 mt-0.5 md:w-[13px] md:h-[13px]" />
                             <span>{item}</span>
                           </div>
                         ))}
                       </div>
                     </div>
-                    <div className="pt-2 border-t border-white/10 text-[10px] font-black text-emerald-200 text-center">
+                    <div className="pt-1 md:pt-2 border-t border-white/10 text-[7.5px] sm:text-[9px] md:text-[10px] font-black text-emerald-200 text-center leading-tight">
                       💼 দোকান ও উদ্যোক্তাদের জন্য
                     </div>
                   </div>
                 )}
 
                 {plan.id === 'subadmin' && (
-                  <div className="w-full flex-1 flex flex-col justify-between mb-4 text-left bg-black/25 border border-amber-300/35 rounded-2xl p-3.5 space-y-2.5">
+                  <div className="w-full flex-1 flex flex-col justify-between mb-2 md:mb-4 text-left bg-black/25 border border-amber-300/35 rounded-xl md:rounded-2xl p-1.5 sm:p-2.5 md:p-3.5 space-y-1.5 md:space-y-2.5">
                     <div>
-                      <p className="text-[11px] font-black text-amber-200 mb-2">
+                      <p className="text-[8.5px] sm:text-[10px] md:text-[11px] font-black text-amber-200 mb-1 md:mb-2 leading-tight">
                         সাব এডমিন একাউন্ট সুবিধা:
                       </p>
-                      <div className="space-y-1.5">
-                        <div className="flex items-start gap-1.5 text-[11px] font-black text-emerald-200 leading-snug">
-                          <Star size={13} className="text-amber-300 fill-amber-300 shrink-0 mt-0.5" />
+                      <div className="space-y-1 md:space-y-1.5">
+                        <div className="flex items-start gap-1 text-[8px] sm:text-[10px] md:text-[11px] font-black text-emerald-200 leading-tight">
+                          <Star size={10} className="text-amber-300 fill-amber-300 shrink-0 mt-0.5 md:w-[13px] md:h-[13px]" />
                           <span>সকল সার্ভিস নিতে পারবেন এবং ৩% কমে</span>
                         </div>
                         {[
@@ -298,14 +293,14 @@ export default function AccountPlansSection({
                           'পুলিশ ক্লিয়ারেন্স ও Y-Lock',
                           'সুবর্ণ কার্ড ও প্রায়োরিটি সাপোর্ট',
                         ].map((item) => (
-                          <div key={item} className="flex items-start gap-1.5 text-[11px] font-bold text-purple-100 leading-snug">
-                            <CheckCircle2 size={13} className="text-amber-300 shrink-0 mt-0.5" />
+                          <div key={item} className="flex items-start gap-1 text-[8px] sm:text-[10px] md:text-[11px] font-bold text-purple-100 leading-tight">
+                            <CheckCircle2 size={10} className="text-amber-300 shrink-0 mt-0.5 md:w-[13px] md:h-[13px]" />
                             <span>{item}</span>
                           </div>
                         ))}
                       </div>
                     </div>
-                    <div className="pt-2 border-t border-white/10 text-[10px] font-black text-amber-300 text-center">
+                    <div className="pt-1 md:pt-2 border-t border-white/10 text-[7.5px] sm:text-[9px] md:text-[10px] font-black text-amber-300 text-center leading-tight">
                       👑 ফুল প্যানেল + ৩% স্থায়ী ছাড়
                     </div>
                   </div>
@@ -315,10 +310,10 @@ export default function AccountPlansSection({
                 <button
                   type="button"
                   onClick={() => handleChooseRecharge(plan.id)}
-                  className={`mt-auto w-full py-2.5 px-4 rounded-full bg-gradient-to-r ${theme.pillBtn} border text-white text-xs sm:text-sm font-black shadow-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap`}
+                  className={`mt-auto w-full py-1.5 sm:py-2 md:py-2.5 px-1.5 sm:px-3 md:px-4 rounded-full bg-gradient-to-r ${theme.pillBtn} border text-white text-[9px] sm:text-xs md:text-sm font-black shadow-lg flex items-center justify-center gap-0.5 sm:gap-1.5 transition-all cursor-pointer whitespace-nowrap`}
                 >
                   <span>বিস্তারিত দেখুন</span>
-                  <ChevronRight size={15} className="shrink-0" />
+                  <ChevronRight size={11} className="shrink-0 sm:w-3.5 sm:h-3.5 md:w-[15px] md:h-[15px]" />
                 </button>
               </div>
             </div>
