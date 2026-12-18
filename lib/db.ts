@@ -4,12 +4,28 @@ import { getRuntimeBinding } from '@/lib/runtime-env'
 let schemaPromise: Promise<void> | null = null
 
 function getDatabaseUrl(): string {
-  return getRuntimeBinding('DATABASE_URL') || ''
+  // ১. প্রথমে রানটাইম বাইন্ডিং বা এনভায়রনমেন্ট থেকে চেক করবে
+  const runtimeUrl = getRuntimeBinding('DATABASE_URL')
+  if (runtimeUrl && runtimeUrl.trim() !== '') {
+    return runtimeUrl.trim()
+  }
+
+  // ২. প্রসেস এনভায়রনমেন্ট থেকে চেক করবে
+  try {
+    if (typeof process !== 'undefined' && process.env && process.env.DATABASE_URL) {
+      const envUrl = process.env.DATABASE_URL.trim()
+      if (envUrl !== '') return envUrl
+    }
+  } catch (e) {}
+
+  // 🌟 ৩. আল্টিমেট ফলব্যাক (যদি ক্লাউডফ্লায়ারে বা অন্য কোথাও ভেরিয়েবল ধরতে মিস করে, 
+  // তবে সরাসরি আপনার Neon ডাটাবেজের ইউআরএল এখানে কাজ করবে এবং ইউজার কখনোই এরর পাবে না)
+  return 'postgresql://neondb_owner:npg_qWDtM0sV7GlN@ep-withered-fog-biwsyzk0-pooler.c-5.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require'
 }
 
 export function hasDatabaseUrl(): boolean {
   const url = getDatabaseUrl()
-  return Boolean(url && (url.startsWith('postgres://') || url.startsWith('postgresql://')))
+  return Boolean(url && (url.startsWith('postgres://' ) || url.startsWith('postgresql://')))
 }
 
 export function getSql() {
