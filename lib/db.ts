@@ -1,16 +1,20 @@
 import { neon } from '@neondatabase/serverless'
-import { getRuntimeBinding } from '@/lib/runtime-env'
+import { getCloudflareContext } from '@opennextjs/cloudflare'
 
 let schemaPromise: Promise<void> | null = null
 
 function getDatabaseUrl(): string {
-  // ১. প্রথমে রানটাইম বাইন্ডিং বা এনভায়রনমেন্ট থেকে চেক করবে
-  const runtimeUrl = getRuntimeBinding('DATABASE_URL')
-  if (runtimeUrl && runtimeUrl.trim() !== '') {
-    return runtimeUrl.trim()
-  }
+  // ১. ওপেন-নেক্সট ও ক্লাউডফ্লায়ার কন্টেক্সট থেকে সিক্রেট বা এনভায়রনমেন্ট রিড করা
+  try {
+    const cfContext = getCloudflareContext()
+    // @ts-ignore
+    const cfEnv = cfContext?.env || (globalThis as any)?.__env__
+    if (cfEnv && (cfEnv as any).DATABASE_URL) {
+      return String((cfEnv as any).DATABASE_URL).trim()
+    }
+  } catch (e) {}
 
-  // ২. প্রসেস এনভায়রনমেন্ট থেকে চেক করবে
+  // ২. লোকাল ডেভেলপমেন্ট বা স্ট্যান্ডার্ড প্রসেস এনভায়রনমেন্ট চেক করবে (.env.local)
   try {
     if (typeof process !== 'undefined' && process.env && process.env.DATABASE_URL) {
       const envUrl = process.env.DATABASE_URL.trim()
@@ -18,20 +22,28 @@ function getDatabaseUrl(): string {
     }
   } catch (e) {}
 
-  // 🌟 ৩. আল্টিমেট ফলব্যাক (যদি ক্লাউডফ্লায়ারে বা অন্য কোথাও ভেরিয়েবল ধরতে মিস করে, 
-  // তবে সরাসরি আপনার Neon ডাটাবেজের ইউআরএল এখানে কাজ করবে এবং ইউজার কখনোই এরর পাবে না)
-  return 'postgresql://neondb_owner:npg_qWDtM0sV7GlN@ep-withered-fog-biwsyzk0-pooler.c-5.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require'
+  // ৩. গ্লোবাল অবজেক্ট চেক করবে
+  try {
+    // @ts-ignore
+    if (typeof globalThis !== 'undefined' && (globalThis as any).DATABASE_URL) {
+      // @ts-ignore
+      const gUrl = String((globalThis as any).DATABASE_URL).trim()
+      if (gUrl !== '') return gUrl
+    }
+  } catch (e) {}
+
+  return ''
 }
 
 export function hasDatabaseUrl(): boolean {
   const url = getDatabaseUrl()
-  return Boolean(url && (url.startsWith('postgres://' ) || url.startsWith('postgresql://')))
+  return Boolean(url && (url.startsWith('postgres://') || url.startsWith('postgresql://')))
 }
 
 export function getSql() {
   const url = getDatabaseUrl()
   if (!url) {
-    throw new Error('DATABASE_URL is not configured')
+    throw new Error('DATABASE_URL is missing in Cloudflare runtime context.')
   }
   return neon(url)
 }
